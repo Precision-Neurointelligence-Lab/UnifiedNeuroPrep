@@ -1,0 +1,3 @@
+source: https://raw.githubusercontent.com/ThomasYeoLab/CBIG/master/stable_projects/brain_parcellation/Schaefer2018_LocalGlobal/Parcellations/FreeSurfer5.3/fsaverage/label
+upstream_project: https://github.com/ThomasYeoLab/CBIG
+upstream_license: MIT (see the upstream project's LICENSE.md)

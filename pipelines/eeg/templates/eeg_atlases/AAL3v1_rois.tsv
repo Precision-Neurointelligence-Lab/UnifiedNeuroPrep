@@ -1,0 +1,167 @@
+roi_id	roi_name	n_vertices	kept	reason
+1	AAL3v1_1	454	True	
+2	AAL3v1_2	490	True	
+3	AAL3v1_3	434	True	
+4	AAL3v1_4	479	True	
+5	AAL3v1_5	411	True	
+6	AAL3v1_6	484	True	
+7	AAL3v1_7	125	True	
+8	AAL3v1_8	153	True	
+9	AAL3v1_9	279	True	
+10	AAL3v1_10	224	True	
+11	AAL3v1_11	89	True	
+12	AAL3v1_12	77	True	
+13	AAL3v1_13	189	True	
+14	AAL3v1_14	219	True	
+15	AAL3v1_15	228	True	
+16	AAL3v1_16	266	True	
+17	AAL3v1_17	54	True	
+18	AAL3v1_18	73	True	
+19	AAL3v1_19	219	True	
+20	AAL3v1_20	198	True	
+21	AAL3v1_21	67	True	
+22	AAL3v1_22	85	True	
+23	AAL3v1_23	84	True	
+24	AAL3v1_24	110	True	
+25	AAL3v1_25	63	True	
+26	AAL3v1_26	82	True	
+27	AAL3v1_27	25	True	
+28	AAL3v1_28	43	True	
+29	AAL3v1_29	66	True	
+30	AAL3v1_30	44	True	
+31	AAL3v1_31	14	True	
+32	AAL3v1_32	12	True	
+33	AAL3v1_33	367	True	
+34	AAL3v1_34	405	True	
+37	AAL3v1_37	421	True	
+38	AAL3v1_38	468	True	
+39	AAL3v1_39	101	True	
+40	AAL3v1_40	80	True	
+41	AAL3v1_41	275	True	
+42	AAL3v1_42	265	True	
+43	AAL3v1_43	128	True	
+44	AAL3v1_44	176	True	
+45	AAL3v1_45	50	True	
+46	AAL3v1_46	72	True	
+47	AAL3v1_47	283	True	
+48	AAL3v1_48	245	True	
+49	AAL3v1_49	143	True	
+50	AAL3v1_50	180	True	
+51	AAL3v1_51	246	True	
+52	AAL3v1_52	249	True	
+53	AAL3v1_53	146	True	
+54	AAL3v1_54	141	True	
+55	AAL3v1_55	398	True	
+56	AAL3v1_56	252	True	
+57	AAL3v1_57	97	True	
+58	AAL3v1_58	96	True	
+59	AAL3v1_59	264	True	
+60	AAL3v1_60	278	True	
+61	AAL3v1_61	605	True	
+62	AAL3v1_62	618	True	
+63	AAL3v1_63	272	True	
+64	AAL3v1_64	173	True	
+65	AAL3v1_65	451	True	
+66	AAL3v1_66	209	True	
+67	AAL3v1_67	190	True	
+68	AAL3v1_68	333	True	
+69	AAL3v1_69	187	True	
+70	AAL3v1_70	218	True	
+71	AAL3v1_71	473	True	
+72	AAL3v1_72	480	True	
+73	AAL3v1_73	188	True	
+74	AAL3v1_74	133	True	
+75	AAL3v1_75	2	False	fewer than 3 cortical source vertices
+76	AAL3v1_76	0	False	fewer than 3 cortical source vertices
+77	AAL3v1_77	7	True	
+78	AAL3v1_78	0	False	fewer than 3 cortical source vertices
+79	AAL3v1_79	0	False	fewer than 3 cortical source vertices
+80	AAL3v1_80	0	False	fewer than 3 cortical source vertices
+83	AAL3v1_83	35	True	
+84	AAL3v1_84	48	True	
+85	AAL3v1_85	356	True	
+86	AAL3v1_86	466	True	
+87	AAL3v1_87	98	True	
+88	AAL3v1_88	109	True	
+89	AAL3v1_89	640	True	
+90	AAL3v1_90	503	True	
+91	AAL3v1_91	34	True	
+92	AAL3v1_92	68	True	
+93	AAL3v1_93	344	True	
+94	AAL3v1_94	315	True	
+95	AAL3v1_95	0	False	fewer than 3 cortical source vertices
+96	AAL3v1_96	0	False	fewer than 3 cortical source vertices
+97	AAL3v1_97	0	False	fewer than 3 cortical source vertices
+98	AAL3v1_98	0	False	fewer than 3 cortical source vertices
+99	AAL3v1_99	0	False	fewer than 3 cortical source vertices
+100	AAL3v1_100	0	False	fewer than 3 cortical source vertices
+101	AAL3v1_101	0	False	fewer than 3 cortical source vertices
+102	AAL3v1_102	1	False	fewer than 3 cortical source vertices
+103	AAL3v1_103	0	False	fewer than 3 cortical source vertices
+104	AAL3v1_104	0	False	fewer than 3 cortical source vertices
+105	AAL3v1_105	0	False	fewer than 3 cortical source vertices
+106	AAL3v1_106	0	False	fewer than 3 cortical source vertices
+107	AAL3v1_107	0	False	fewer than 3 cortical source vertices
+108	AAL3v1_108	0	False	fewer than 3 cortical source vertices
+109	AAL3v1_109	0	False	fewer than 3 cortical source vertices
+110	AAL3v1_110	0	False	fewer than 3 cortical source vertices
+111	AAL3v1_111	0	False	fewer than 3 cortical source vertices
+112	AAL3v1_112	0	False	fewer than 3 cortical source vertices
+113	AAL3v1_113	0	False	fewer than 3 cortical source vertices
+114	AAL3v1_114	0	False	fewer than 3 cortical source vertices
+115	AAL3v1_115	0	False	fewer than 3 cortical source vertices
+116	AAL3v1_116	0	False	fewer than 3 cortical source vertices
+117	AAL3v1_117	0	False	fewer than 3 cortical source vertices
+118	AAL3v1_118	0	False	fewer than 3 cortical source vertices
+119	AAL3v1_119	0	False	fewer than 3 cortical source vertices
+120	AAL3v1_120	0	False	fewer than 3 cortical source vertices
+121	AAL3v1_121	4	True	
+122	AAL3v1_122	9	True	
+123	AAL3v1_123	0	False	fewer than 3 cortical source vertices
+124	AAL3v1_124	0	False	fewer than 3 cortical source vertices
+125	AAL3v1_125	0	False	fewer than 3 cortical source vertices
+126	AAL3v1_126	1	False	fewer than 3 cortical source vertices
+127	AAL3v1_127	0	False	fewer than 3 cortical source vertices
+128	AAL3v1_128	0	False	fewer than 3 cortical source vertices
+129	AAL3v1_129	0	False	fewer than 3 cortical source vertices
+130	AAL3v1_130	1	False	fewer than 3 cortical source vertices
+131	AAL3v1_131	3	True	
+132	AAL3v1_132	5	True	
+133	AAL3v1_133	0	False	fewer than 3 cortical source vertices
+134	AAL3v1_134	0	False	fewer than 3 cortical source vertices
+135	AAL3v1_135	43	True	
+136	AAL3v1_136	46	True	
+137	AAL3v1_137	0	False	fewer than 3 cortical source vertices
+138	AAL3v1_138	0	False	fewer than 3 cortical source vertices
+139	AAL3v1_139	0	False	fewer than 3 cortical source vertices
+140	AAL3v1_140	7	True	
+141	AAL3v1_141	7	True	
+142	AAL3v1_142	7	True	
+143	AAL3v1_143	7	True	
+144	AAL3v1_144	8	True	
+145	AAL3v1_145	33	True	
+146	AAL3v1_146	39	True	
+147	AAL3v1_147	0	False	fewer than 3 cortical source vertices
+148	AAL3v1_148	0	False	fewer than 3 cortical source vertices
+149	AAL3v1_149	0	False	fewer than 3 cortical source vertices
+150	AAL3v1_150	0	False	fewer than 3 cortical source vertices
+151	AAL3v1_151	29	True	
+152	AAL3v1_152	18	True	
+153	AAL3v1_153	67	True	
+154	AAL3v1_154	87	True	
+155	AAL3v1_155	127	True	
+156	AAL3v1_156	94	True	
+157	AAL3v1_157	23	True	
+158	AAL3v1_158	8	True	
+159	AAL3v1_159	3	True	
+160	AAL3v1_160	3	True	
+161	AAL3v1_161	7	True	
+162	AAL3v1_162	5	True	
+163	AAL3v1_163	14	True	
+164	AAL3v1_164	16	True	
+165	AAL3v1_165	17	True	
+166	AAL3v1_166	13	True	
+167	AAL3v1_167	0	False	fewer than 3 cortical source vertices
+168	AAL3v1_168	0	False	fewer than 3 cortical source vertices
+169	AAL3v1_169	0	False	fewer than 3 cortical source vertices
+170	AAL3v1_170	0	False	fewer than 3 cortical source vertices

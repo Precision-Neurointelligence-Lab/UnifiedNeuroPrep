@@ -1,0 +1,672 @@
+# Plain-language notes on every processing step of UnifiedNeuroPrep, for clinicians and imaging physicists.
+#
+# Read by src/unifiedneuroprep/processing_log.py: the processing log of every project (<output>/logs/processing_log.md)
+# prints a step's notes the first time the step appears, and the project assistant's explain_step tool returns them.
+# Check after a change: PYTHONPATH=src python3 -m unifiedneuroprep.processing_log check
+#
+# Format: one block per step, "[<route>:<key>]" then "field: text" lines; a line starting with two spaces continues
+# the field above. "does:" is a numbered list: one "  - " line per sub-step, in the order they run.
+# Routes: all (shared steps), smri, fmri, dwi, eeg, flair. Fields:
+#   step          step number within the route (text; "-" = no number)
+#   title         short name of the step
+#   part_of       key of the main step this block is a part of (the log prints the parts of a main step)
+#   why           ONE short sentence: why the step is there
+#   does          what it does, as 1, 2, 3 ... (short imperative lines)
+#   output        what it produces, one line
+#   signal        what it changes in the images or numbers, one sentence ("None" when it only checks or packs)
+#   limit         OPTIONAL, only the one limitation a reader of the results must know; leave it out otherwise
+#   short_signal  one-line version of signal
+#   short_limit   one-line version of limit (only together with limit)
+#   guide         "no" = not listed by explain_step without a name, never logged
+# Keep the words plain: say what a term means the first time. Every number must match the code; the code wins.
+
+# ---------------------------------------------------------------- shared steps
+
+[all:dicom]
+step: -
+title: DICOM to BIDS
+why: Every route reads the scan settings from standard files.
+does:
+  - Read the series headers of the DICOM folder (scan, probe).
+  - Convert each scanner series into a NIfTI image (dcm2niix).
+  - Write the scan settings (timing, slice order, phase encoding) into a JSON sidecar.
+  - Propose a BIDS type for every series (mapping.tsv); a person checks it.
+  - Name and sort the files by the BIDS standard: one folder per subject and visit.
+output: NIfTI images with JSON sidecars in a new BIDS folder.
+signal: None: the pixel values are copied unchanged.
+limit: Settings the DICOM header does not hold (often slice times or the phase-encoding polarity) must be added from
+  the protocol.
+short_signal: None: pixel values copied unchanged.
+short_limit: Settings missing from the header must be added from the protocol.
+
+[all:inventory]
+step: -
+title: Inventory of the input
+why: Every route needs to know which visit has which images.
+does:
+  - Find every subject and visit (session) of the BIDS folder.
+  - Note which images each visit has: T1w, resting-state BOLD, DWI, EEG, FLAIR.
+  - Mark subjects with one visit (cross-sectional) and with several visits (longitudinal), in visit order.
+  - Add sex, diagnosis and age from the phenotype table when there is one.
+output: metadata/sessions.csv, one row per visit.
+signal: None: nothing in the images changes.
+short_signal: None: visits and images listed.
+
+[all:extension]
+step: -
+title: Extension route
+why: A study can add its own processing step without changing the runner.
+does:
+  - Find the visits with the inputs the extension manifest asks for.
+  - Check the tools and files the manifest requires.
+  - Run the extension's script on the BIDS folder.
+output: The extension's results in <output>/<route>/.
+signal: Defined by the extension.
+short_signal: Defined by the extension.
+
+[all:qc]
+step: -
+title: QC collection; a person decides
+why: Points a person to the few visits that need a look.
+does:
+  - Collect every route's run records, automatic QC numbers and figures, native reports and left-out visits.
+  - List the visits and runs whose numbers are flagged for review.
+  - Optionally let an AI model review only the figures a person selected.
+  - A person decides (accept, rerun or exclude); every decision is recorded with its evidence.
+  - Give each route a reproducibility level (0-5) from what is recorded, with what the next level needs.
+output: qc_summary.json, and qc_reviews.json with the decisions.
+signal: None: a flag never changes or removes data.
+short_signal: None: flags never change data.
+
+[all:package]
+step: -
+title: Local packages
+why: Every project loads the same way, and the results travel with their QC and records.
+does:
+  - Pack each route's results, QC, logs, pre-flight and left-out tables into one archive per route.
+  - Add the QC summary, the decisions, the inventory, the provenance and the source phenotype files.
+  - Hash every file while packing (size and SHA-256 in checksums.json) and add verify.py (standard library only).
+  - Re-read the archive, check every file against checksums.json, and write the archive SHA-256 and integrity record.
+  - Record the images (with SHA-256 or digest), versions, patches, settings and run times in manifest.json.
+  - With --shareable, replace local folders, user and host names in the text records (manifest lists them).
+  - Write METHODS.md and METHODS.txt: the steps with complete run records, the recorded versions and settings,
+    and the references each tool asks for (also beside manifest.json; ./run.sh methods prints them).
+output: <output>/packages/<route>/<project>_<route>.tar with manifest.json, METHODS.md and verify.py (check: ./run.sh verify).
+signal: None: results are copied unchanged.
+limit: Nothing is uploaded: sharing the packages is the researcher's step.
+short_signal: None: results copied unchanged.
+short_limit: Nothing is uploaded automatically.
+
+[all:slurm]
+step: -
+title: Slurm submission
+why: Many visits run in parallel on a cluster, and nothing runs twice.
+does:
+  - Split every ready route into units: one visit (sMRI, fMRI, FLAIR), one subject (DWI, EEG).
+  - Skip units that are complete, already queued or running, or left out earlier.
+  - Submit one job array per route and resource size; each task runs one unit (EEG: 8 subjects by default,
+    [slurm.eeg].subjects_per_task) with the same code as a local run.
+  - Keep every request within the partition's longest time ([slurm].max_time, else what sinfo reports); EEG puts
+    fewer subjects into one task instead.
+  - Each task takes a lock on its unit, so two jobs never process the same visit.
+  - Submit one finish job that starts when the arrays have ended, also when sbatch refused some arrays (a submit
+    limit): the refused units are recorded as not submitted, and the next run submits only them.
+output: Job arrays and a finish job; the registry .unifiedneuroprep/slurm/state.json; job outputs in logs/slurm/.
+signal: None: scheduling only.
+short_signal: None: scheduling only.
+
+[all:finish]
+step: -
+title: Finish job: retries and left-out units
+why: Failures that a rerun fixes are retried without a person; data errors are not hidden by blind reruns.
+does:
+  - Classify every ended task from its Slurm state and its logs; a failed task's logs are matched against the
+    failure-signature catalog (known causes, each with a fix and a retry class).
+  - Resubmit time limit, out of memory, preemption, node and file-system failures and the catalog causes a rerun
+    fixes, each retry with 2 x the time and 1.5 x the memory, at most 3 times per unit.
+  - Leave out data and workflow errors, and catalog causes that need a setting change or a person's decision (never
+    retried automatically), with the reason, the cause and the fix in left_out.tsv.
+  - When nothing is left to run: write the route indexes (EEG: collected from the subjects' results), collect QC,
+    write the packages and the status report.
+output: Retry arrays, left_out.tsv per route, logs/status_report.txt.
+signal: None: scheduling only.
+limit: A unit left out for a data or workflow error stays out until its input changes or a person reruns it
+  (./run.sh run --retry-failed).
+short_signal: None: scheduling only.
+short_limit: Data errors stay out until a person reruns them.
+
+[all:assistant]
+step: -
+title: Project assistant
+why: A person confirms every action an AI assistant proposes.
+does:
+  - The assistant reads the project records with read-only tools.
+  - It proposes one command (run, cancel or review) with its exact text.
+  - The command runs only after the user confirms it, through the same command line a person uses.
+output: The command's own entries in this log; every assistant step in logs/assistant_log.jsonl.
+signal: None.
+short_signal: None: the user confirms every action.
+
+# ---------------------------------------------------------------- structural MRI (smri)
+
+[smri:preflight]
+step: 0
+title: Pre-flight check
+why: A broken or mislabelled T1w does not stop a run at once; it fails hours later or gives wrong anatomy.
+does:
+  - Read every T1w header and sidecar before any job starts.
+  - Check orientation, intensity scaling, voxel size, complete files, and the T2w or FLAIR that FreeSurfer would use.
+  - Leave out visits with errors (the other visits run); record warnings.
+output: A list of errors and warnings (preflight.tsv), and the visits to process.
+signal: None: nothing in the images changes.
+limit: It only checks what the files declare: a value that is wrong but the same everywhere passes.
+short_signal: None: nothing in the images changes.
+short_limit: A value wrong but consistent everywhere still passes.
+
+[smri:fmriprep]
+step: 1
+title: Anatomy (fMRIPrep + FreeSurfer), one run per visit
+why: Structure numbers need the person's own anatomy, from each visit on its own.
+does:
+  - Correct the smooth brightness changes of the receive coils.
+  - Remove the skull.
+  - Map grey matter, white matter and CSF.
+  - Build the inner and outer cortical surfaces (FreeSurfer), from this visit only: visits are never averaged.
+  - Align the T1 to the standard brain MNI152NLin6Asym (nonlinear).
+output: Skull-stripped T1, tissue maps, cortical surfaces, the transform to MNI, one report per visit.
+signal: The T1 brightness becomes uniform across the head.
+limit: Lesions, atrophy, motion or low grey/white contrast can make the surfaces wrong.
+short_signal: T1 brightness made uniform; skull removed; surfaces traced.
+short_limit: Lesions, atrophy, motion or low contrast can make surfaces wrong.
+
+[smri:images]
+step: 2
+title: Skull-stripped T1
+why: A clean T1 in the person's own space, for any later analysis.
+does:
+  - Check that FreeSurfer finished the visit.
+  - Export the skull-stripped T1 (FreeSurfer brain.mgz) as NIfTI in the person's own space.
+output: One skull-stripped T1 per visit (features/images/).
+signal: T1 intensities are normalised by FreeSurfer (white matter = 110).
+short_signal: Skull-stripped T1, white matter = 110.
+
+[smri:features]
+step: 3
+title: Brain structure numbers
+why: Thickness and volumes are standard markers of atrophy and development.
+does:
+  - Tabulate cortical thickness, area and grey-matter volume per region (Desikan, Destrieux, DKT, Brodmann).
+  - Map the Schaefer 100-400 atlases onto the person's own surfaces and tabulate them the same way.
+  - Tabulate subcortical and ventricle volumes and the intracranial volume (eTIV).
+output: Feature tables, one row per visit (features/).
+signal: The image becomes numbers per region.
+limit: Accuracy depends on the T1 (motion, lesions, low contrast); adjust volumes for head size (eTIV).
+short_signal: The T1 becomes thickness, area and volume per region.
+short_limit: Depends on T1 quality; adjust volumes for head size.
+
+[smri:mni]
+step: 4
+title: Region volumes in the standard brain
+why: Structure and function in the same space and regions.
+does:
+  - Use the visit's T1-to-MNI152NLin6Asym transform of step 1.
+  - Measure each atlas region's total and grey-matter volume in the person's own brain (from the Jacobian of the
+    warp and the grey-matter probability), for the 13 bundled atlases.
+output: Region volumes for the 13 atlases, with the grey-matter and Jacobian maps (features/mni/).
+signal: One more resampling of the grey-matter map; volumes refer to the person's own brain.
+limit: Region volumes come from the nonlinear warp: an alignment error becomes a volume error.
+short_signal: Atlas volumes measured in the person's brain.
+short_limit: Volumes come from the nonlinear warp.
+
+[smri:auto_qc]
+step: 5
+title: Automatic anatomy QC
+why: Points a person to the visits whose anatomy may be wrong.
+does:
+  - Check the brain masks of fMRIPrep and FreeSurfer against each other.
+  - Check the MNI warp (Jacobian) for implausible stretching.
+  - Save the numbers and figures, and flag visits for review.
+output: QC numbers and figures per visit (qc/auto/).
+signal: None: a flag never changes or removes data.
+short_signal: None: flags never change data.
+
+# ---------------------------------------------------------------- resting-state fMRI (fmri)
+
+[fmri:preflight]
+step: 0
+title: Pre-flight check
+why: Wrong scan settings do not crash a pipeline; they silently give wrong results.
+does:
+  - Read every file name and sidecar before any job starts.
+  - Check repetition time (TR), slice timing, phase encoding, field-map links, number of volumes, complete files.
+  - Sort the fMRI runs into resting state (the [fmri].task label) and other tasks, which are not processed.
+  - Leave out visits with errors (the other visits run); record warnings.
+output: A list of errors and warnings (preflight.tsv), and the visits to process.
+signal: None: nothing in the images changes.
+limit: It only checks what the files declare: a value that is wrong but the same everywhere passes.
+short_signal: None: nothing in the images changes.
+short_limit: A value wrong but consistent everywhere still passes.
+
+[fmri:fmriprep]
+step: 1
+title: fMRIPrep, one run per visit
+why: Every volume of every person must sit in the same anatomical place.
+does:
+  - Anatomy: correct the T1 brightness, remove the skull, map grey matter, white matter and CSF, build the cortical
+    surfaces (FreeSurfer), from this visit only.
+  - Head motion: realign every fMRI volume; save the 6 motion estimates and FD (head movement from one volume to the
+    next).
+  - Slice timing: shift each slice to one common time point (only when the sidecar lists the slice times).
+  - Distortion: undo the stretching near the sinuses and ear canals (only when the visit has field maps).
+  - Alignment: fMRI to the same visit's T1 to the standard brain MNI152NLin6Asym, all corrections in ONE resampling
+    onto a 2 mm grid.
+output: Preprocessed fMRI (MNI 2 mm), brain mask, noise signals, T1 + FreeSurfer, one report per visit.
+signal: Each voxel follows the same brain spot over time; the single resampling blurs slightly.
+limit: Without field maps there is no distortion correction, and signal lost to dropout (orbitofrontal, inferior
+  temporal) cannot be restored.
+short_signal: Voxels aligned in time and space; one resampling to 2 mm (slight blur).
+short_limit: No field maps = no distortion correction; dropout is not restored.
+
+[fmri:connectivity]
+step: 2
+title: Regional signals and functional connectivity
+why: Regional time courses and FC are the main results for network and clinical analyses.
+does:
+  - Average per region, clean the signals and correlate them, in one step per run and atlas.
+output: Regional time courses and one FC matrix per run and atlas.
+signal: Voxels become cleaned regional time courses, then one correlation per region pair.
+short_signal: Voxels become cleaned regional signals and FC.
+
+[fmri:roi]
+step: 2a
+title: Average per brain region
+part_of: connectivity
+why: Regions are the units of connectivity analysis, the same in everybody.
+does:
+  - Place each atlas on the fMRI (bundled: 13 atlases, 116 to 400 regions).
+  - Average all voxels of a region into one time course.
+  - Leave regions without usable signal empty (NaN), never a made-up value.
+output: One time course per region, for every run and atlas.
+signal: Thousands of voxel time courses become one per region; averaging raises the signal-to-noise ratio.
+short_signal: Voxels averaged into one time course per region.
+
+[fmri:denoise]
+step: 2b
+title: Clean the signals
+part_of: connectivity
+why: Head motion and physiology make regions look connected when they are not.
+does:
+  - Cut the first volumes, recorded before the signal is steady.
+  - Regress out 21 noise signals: 6 motion, FD, white matter, CSF, 9 CompCor (noisiest voxels), 3 slow drifts.
+  - Remove the linear trend and keep only 0.01-0.1 Hz.
+  - Standardise each time course (mean 0, SD 1).
+output: Cleaned regional time courses.
+signal: Motion, breathing, heartbeat and drift are removed; only slow fluctuations are kept; amplitude is lost.
+limit: No global-signal regression and no removal of single high-motion volumes: exclude high-motion runs later by
+  their mean FD.
+short_signal: Noise regressed out; 0.01-0.1 Hz kept; amplitude standardised.
+short_limit: No scrubbing: exclude high-motion runs by FD at analysis.
+
+[fmri:fc]
+step: 2c
+title: Functional connectivity (FC)
+part_of: connectivity
+why: The main result for network and clinical analyses.
+does:
+  - Correlate every pair of regions over the whole run (Pearson).
+  - Set the diagonal to 0.
+output: One region x region matrix per run and atlas.
+signal: The time courses become one value per region pair, from -1 to 1.
+limit: Correlation shows synchrony, not a direct connection; no Fisher z-transform is applied.
+short_signal: Time courses become one correlation per region pair.
+short_limit: Synchrony, not a direct connection; no Fisher z applied.
+
+[fmri:auto_qc]
+step: 3
+title: Automatic fMRI QC and head motion summary
+why: Mean motion is the number used to exclude runs, and a few numbers show which runs need a look.
+does:
+  - Check that the BOLD and the noise signals have the same number of volumes.
+  - Summarise head motion per run (mean FD, DVARS).
+  - Measure the temporal signal-to-noise ratio, the overlap of the fMRI and T1 brain masks and the brain coverage.
+  - Score the alignment of the distortion correction from fMRIPrep's field-map figures.
+output: QC numbers and figures per run (qc/auto/).
+signal: None: a flag never changes or removes data.
+short_signal: None: motion and quality numbers per run.
+
+# ---------------------------------------------------------------- diffusion MRI (dwi)
+
+[dwi:preflight]
+step: 0
+title: Pre-flight check
+why: A wrong gradient table gives wrong fibre directions without any error.
+does:
+  - Read the gradients (b-values, directions), the b=0 image, phase encoding and readout time.
+  - Check the T1w of the visit, field-map links and complete files.
+  - Recognise scans without shells: they get SHORELine head-motion correction and DSI Studio only.
+  - Leave out visits with errors; QSIPrep runs all visits of a subject together, so that subject's other visits
+    are left out too. Record warnings.
+output: A list of errors and warnings (preflight.tsv), and the scans to process.
+signal: None: nothing in the images changes.
+limit: A well-formed but wrong gradient table (e.g. one axis flipped) is not detected.
+short_signal: None: nothing in the images changes.
+short_limit: A well-formed but wrong gradient table is not detected.
+
+[dwi:qsiprep]
+step: 1
+title: QSIPrep, one run per subject
+why: All volumes and directions must line up with each other and with the anatomy.
+does:
+  - Remove thermal noise (MP-PCA) and correct the coil brightness.
+  - Correct head motion and eddy currents (FSL eddy): realign volumes, rotate the gradients, replace dropout slices;
+    scans without shells use SHORELine instead.
+  - Undo the distortion near sinuses and ear canals (only with reverse phase-encoding scans or field maps).
+  - Align to each visit's own T1 (one anatomy per visit) and resample once to 1.2 mm.
+output: Preprocessed DWI with its gradient table, brain mask, motion and QC numbers per scan.
+signal: Higher signal-to-noise; volumes and gradient directions consistent; one resampling.
+limit: Replaced slices are predictions, not measurements; without reverse scans there is no distortion correction.
+short_signal: Denoised, realigned with rotated gradients, resampled once.
+short_limit: Replaced slices are predictions; no reverse scans = no distortion correction.
+
+[dwi:recon]
+step: 2
+title: Reconstruction and tractography (QSIRecon)
+why: Structural connectivity is built from streamlines, by two methods.
+does:
+  - Build the tissue map, then fit fibre models and track streamlines, once per visit and method.
+output: Streamlines and fibre maps per visit and method.
+signal: The diffusion signal becomes fibre models and virtual fibre paths.
+short_signal: Fibre models per voxel, then streamlines.
+
+[dwi:tissue]
+step: 2a
+title: Tissue map for tracking
+part_of: recon
+why: Tracking must know where white and grey matter are.
+does:
+  - Reuse the visit's FreeSurfer of the sMRI route (or a given FreeSurfer folder).
+  - Make a five-tissue map (cortex, deep grey matter, white matter, CSF, abnormal tissue) and check it is
+    brain-sized.
+output: The five-tissue image.
+signal: None of the diffusion data.
+short_signal: None of the DWI: the T1 becomes a tissue map.
+
+[dwi:mrtrix]
+step: 2b
+title: Tractography (MRtrix)
+part_of: recon
+why: Structural connectivity is built from streamlines.
+does:
+  - Estimate the fibre directions in each voxel (CSD: SS3T for one b-value, MSMT for several); separates crossings.
+  - Draw 10 million streamlines (iFOD2, 30-250 mm), kept in white matter and ending in grey matter (ACT).
+  - Weight each streamline so the density matches the fibre signal (SIFT2).
+output: Streamlines with their SIFT2 weights.
+signal: The diffusion signal becomes a fibre model per voxel, then weighted virtual fibre paths.
+limit: Streamlines are a model, not axons: false and missed connections remain; scans without shells get no MRtrix
+  version.
+short_signal: Fibre model per voxel, then 10 M weighted streamlines.
+short_limit: Streamlines are a model, not axons.
+
+[dwi:dsi]
+step: 2c
+title: Second version (DSI Studio)
+part_of: recon
+why: A second method shows how much a result depends on the method.
+does:
+  - Estimate fibre directions with GQI (model-free).
+  - Track 5 million streamlines deterministically along the strongest direction.
+output: Streamlines and fibre maps of the second version.
+signal: The same data through a different model.
+limit: Its values differ from MRtrix: never mix the two in one analysis.
+short_signal: Same data, a different model and tracking.
+short_limit: Values differ from MRtrix: never mix the two.
+
+[dwi:matrices]
+step: 3
+title: Structural connectivity (SC)
+why: SC and FC of a visit line up region by region.
+does:
+  - Place each atlas on the DWI of the visit (bundled: the same 13 atlases, regions and order as the fMRI).
+  - Count the streamlines between every pair of regions (MRtrix: count, SIFT2-weighted, SIFT2 per node volume, mean
+    length; DSI Studio: count, normalised count, mean length, GFA).
+  - Leave regions the scan barely covers (under 10 % in the brain mask) empty (NaN).
+output: SC matrices per visit, atlas and measure.
+signal: Streamlines become one value per region pair.
+short_signal: Streamlines become one value per region pair.
+
+[dwi:auto_qc]
+step: 4
+title: Automatic DWI QC
+why: Points a person to the few scans that need a look.
+does:
+  - Collect QSIPrep's numbers per scan: motion, DWI/T1 overlap, dropout slices, neighbouring-volume correlation,
+    contrast-to-noise.
+  - Save a three-plane DWI picture with the brain-mask outline.
+  - Flag scans for review.
+output: QC numbers and figures per scan (qc/auto/).
+signal: None: a flag never changes or removes data.
+short_signal: None: flags never change data.
+
+# ---------------------------------------------------------------- resting EEG (eeg)
+
+[eeg:preflight]
+step: 0
+title: Pre-flight check of the EEG files
+why: A truncated file or missing eye-state markers fails only later, or worse, gives the wrong condition.
+does:
+  - Read every recording's header, sidecars and events (no signal is loaded).
+  - Rebuild the eyes-open and eyes-closed blocks with the configured marker labels.
+  - Check file length against the header, line frequency, sampling rate, channel count and at least 60 s per
+    condition.
+  - Block the route when no recording names its line frequency; record warnings.
+output: A list of errors and warnings, and the recordings to process.
+signal: None: nothing in the recordings changes.
+short_signal: None: files and markers checked.
+
+[eeg:preprocess]
+step: 1
+title: EEG cleaning, per recording and condition
+why: Brain activity must be separated from the noise and artifacts before any measure.
+does:
+  - Cut the conditions, filter, repair bad channels, remove artifacts, then measure band power.
+output: Cleaned EEG, artifact decisions and channel band power per condition.
+signal: The raw recording becomes cleaned EEG per condition and one power value per channel and band.
+short_signal: Cleaned EEG and band power per condition.
+
+[eeg:blocks]
+step: 1a
+title: Eyes-open and eyes-closed blocks
+part_of: preprocess
+why: Eyes open and eyes closed are different brain states and are analysed separately.
+does:
+  - Find the blocks from the task label or the event markers ([eeg] open and closed labels).
+  - Cut 2 s at both edges of every block (instruction and eye-movement transients).
+  - Join the blocks of one condition; skip a condition with less than 60 s.
+output: The blocks of every condition, with their original times.
+signal: Only the time span changes: unlabelled periods and breaks are left out.
+limit: Without eye-state markers the whole recording is one condition (continuous).
+short_signal: Only labelled EO / EC time is kept, 2 s cut at each edge.
+short_limit: No markers = one continuous condition.
+
+[eeg:filter]
+step: 1b
+title: Resampling and filtering
+part_of: preprocess
+why: Remove what is not brain activity in the frequency range of interest.
+does:
+  - Resample to 250 Hz with an anti-alias filter.
+  - Remove the mains frequency with a notch filter (the line frequency of the sidecar).
+  - Band-pass 1-50 Hz.
+output: Filtered EEG at 250 Hz.
+signal: Slow drifts below 1 Hz and activity above 50 Hz are removed; the 4-50 Hz bands are kept.
+short_signal: 1-50 Hz kept, mains removed, 250 Hz.
+
+[eeg:badch]
+step: 1c
+title: Bad channels and reference
+part_of: preprocess
+why: One broken electrode spreads into every channel once the average reference is taken.
+does:
+  - Find noisy, flat and poorly correlated channels with PyPREP (including RANSAC prediction).
+  - Stop the condition when more than 30 % of the channels are bad.
+  - Replace the bad channels by interpolation from their neighbours.
+  - Restore the recording reference electrode when it was not recorded, and re-reference to the average of all
+    channels.
+output: EEG with every channel usable, average reference.
+signal: Bad channels become a smooth mix of their neighbours; every channel is now relative to the mean.
+limit: Interpolated channels carry no independent information; many bad channels lower the effective resolution.
+short_signal: Bad channels interpolated; average reference.
+short_limit: Interpolated channels add no new information.
+
+[eeg:ica]
+step: 1d
+title: Artifact removal (ICA + ICLabel)
+part_of: preprocess
+why: Blinks, eye movements, muscle and heart activity are larger than the brain signal.
+does:
+  - Split the EEG into independent components (extended Infomax, 99.9 % of the variance, fixed seed 97).
+  - Label every component with ICLabel (brain, eye, muscle, heart, line noise, channel noise, other).
+  - Remove components that are artifacts (brain below 0.3, and an artifact label on top or at 0.3 or more).
+  - Stop the condition when more than 90 % of the components would be removed.
+output: Cleaned EEG, the ICA and the label of every component.
+signal: Eye, muscle and heart activity are subtracted; brain components are kept unchanged.
+limit: ICLabel was trained on 1-100 Hz data and runs here on 1-50 Hz; the automatic choice needs a visual check.
+short_signal: Eye, muscle and heart components removed.
+short_limit: Automatic component choice; check the figures.
+
+[eeg:power]
+step: 1e
+title: Channel band power
+part_of: preprocess
+why: Power per frequency band is the most used resting EEG measure.
+does:
+  - Estimate the power spectrum of every channel (Welch).
+  - Average it in theta 4-7, alpha 8-12, beta 13-30 and gamma 31-50 Hz.
+  - Divide by the mean over 4-50 Hz for relative power.
+output: channel_power_features.csv per condition.
+signal: The signal becomes one number per channel and band.
+limit: Relative power is band mean / 4-50 Hz mean, not a fraction of the total; the four values need not sum to 1.
+short_signal: One power value per channel and band.
+short_limit: Relative power = band mean / 4-50 Hz mean.
+
+[eeg:source]
+step: 2
+title: Source model and connectivity (optional)
+why: Brain regions are comparable across people and with MRI; electrodes are not.
+does:
+  - Estimate regional source signals, then the coupling between regions in each band.
+output: Regional source signals, band power and connectivity matrices per condition.
+signal: Channels become cortical region signals and connectivity matrices.
+short_signal: Template-head region signals and connectivity.
+
+[eeg:roi]
+step: 2a
+title: Source model and ROI time series
+part_of: source
+why: Brain regions are comparable across people and with MRI; electrodes are not.
+does:
+  - Use a template head (fsaverage, 3-layer head model) and template electrode positions.
+  - Estimate the cortical sources of every 2 s epoch (minimum norm, noise covariance of the condition).
+  - Average the sources inside each region of the source atlas (default Schaefer 100).
+output: roi_timeseries.npz (epochs x regions x samples), the inverse operator, source band power.
+signal: The channels become cortical region signals.
+limit: No individual MRI or measured electrode positions: the spatial resolution is a few centimetres, neighbouring
+  regions share signal, and deep or subcortical sources are not estimated.
+short_signal: Cortical region signals from a template head.
+short_limit: Template head: centimetre resolution, no subcortex.
+
+[eeg:fc]
+step: 2b
+title: Connectivity between regions
+part_of: source
+why: Coupling between regions in each band, robust to the signal spread of the source model.
+does:
+  - Compute per band the imaginary coherence and the weighted phase-lag index (wPLI) over all epochs.
+  - Compute the orthogonalized power-envelope correlation.
+  - Store one region x region matrix per band and measure.
+output: Connectivity matrices per condition.
+signal: The region signals become 12 connectivity matrices (4 bands x 3 measures).
+limit: These measures ignore zero-lag coupling, so true zero-lag interactions are missed as well.
+short_signal: 12 matrices: 4 bands x 3 leakage-robust measures.
+short_limit: Zero-lag coupling is ignored.
+
+# ---------------------------------------------------------------- FLAIR / white-matter hyperintensities (flair)
+
+[flair:preflight]
+step: 0
+title: Choice of images and pre-flight check
+why: A broken or mislabelled image fails only hours later.
+does:
+  - Choose one T1w and one FLAIR per visit (highest resolution, then larger field of view; the choice is recorded).
+  - Check headers, orientation, complete files, 2D FLAIR and low-resolution T1w.
+  - Leave out visits with errors; record warnings.
+output: The inputs per visit, and a list of errors and warnings (preflight.tsv).
+signal: None: nothing in the images changes.
+limit: 2D FLAIR (slices thicker than 2 mm) is processed but gives less precise lesion volumes.
+short_signal: None: images chosen and checked.
+short_limit: 2D FLAIR is processed but less precise.
+
+[flair:lstai]
+step: 1
+title: Lesion segmentation (LST-AI)
+why: An automatic, repeatable lesion volume for thousands of visits.
+does:
+  - Read the FLAIR and the T1 with the LST-AI deep-learning model (on CPU, with a fixed registration sampling so
+    repeated runs give the same mask).
+  - Give every voxel a probability of white-matter hyperintensity (WMH).
+  - Keep voxels at 0.5 or above as the lesion mask, in the FLAIR's own space.
+  - Write the total volume, QC numbers and an overlay picture; with given FLAIR-space atlases, also volumes per
+    region.
+output: Lesion probability map, lesion mask, volume table and QC per visit.
+signal: The images are not changed; a lesion map is added.
+limit: Trained mainly on MS lesions in 3D FLAIR; small and juxtacortical lesions are least reliable; it does not
+  tell the cause of a lesion.
+short_signal: A lesion probability map; 0.5 or above = lesion.
+short_limit: Trained mainly on MS lesions; small lesions least reliable.
+
+[flair:regional]
+step: 2
+title: Regional lesion load (optional)
+why: Periventricular and deep lesions differ, and regional load relates to symptoms better than the total.
+does:
+  - Label the anatomy, register the images, then measure the lesions per region.
+output: Lesion tables per visit.
+signal: The mask becomes lesion volumes per region.
+short_signal: The mask becomes lesion volumes per region.
+
+[flair:freesurfer]
+step: 2a
+title: Anatomy (FreeSurfer)
+part_of: regional
+why: Lesion location needs the person's anatomy.
+does:
+  - Reuse the visit's FreeSurfer of the sMRI route, or run FreeSurfer on the visit's T1.
+  - Label tissues, ventricles, lobes and white-matter parcels.
+output: The FreeSurfer of the visit.
+signal: None of the FLAIR.
+limit: A heavy lesion load can make the T1 tissue labels wrong.
+
+[flair:reg]
+step: 2b
+title: Registrations
+part_of: regional
+why: Moving the atlases, not the lesion mask, keeps the lesion volume exact.
+does:
+  - Align the FLAIR to the T1 (rigid).
+  - Warp the T1 to MNI (affine + non-linear).
+  - Bring every atlas to the FLAIR once; the lesion mask is never resampled.
+output: Transforms and atlases in FLAIR space.
+signal: None: the lesion mask stays as segmented.
+
+[flair:regions]
+step: 2c
+title: Where the lesions are
+part_of: regional
+why: Periventricular and deep lesions differ, and regional load relates to symptoms better than the total.
+does:
+  - Measure total, periventricular (within 10 mm of the ventricles) and deep lesion volume.
+  - Split by bullseye parcels (4 depth rings x lobes), white-matter tracts (JHU), wmparc and MNI lobes.
+  - Repeat every table inside a stricter white-matter mask (BIANCA).
+output: Lesion tables, one row per visit.
+signal: The mask becomes volumes (mm3) per region.
+limit: Volumes are not adjusted for head size and are skewed: use eTIV and log-transform before statistics.

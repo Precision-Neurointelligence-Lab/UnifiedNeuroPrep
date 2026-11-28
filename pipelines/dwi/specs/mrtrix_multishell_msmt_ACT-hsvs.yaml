@@ -1,0 +1,46 @@
+# Copy of QSIRecon 1.2.0's built-in mrtrix_multishell_msmt_ACT-fast with two changes:
+# 1. The five-tissue image is requested explicitly as HSVS (from FreeSurfer, --fs-subjects-dir). In 1.2.0
+#    "mrtrix_5tt_fast" has no implementation, so the built-in spec never builds a five-tissue image and
+#    tckgen runs without -act.
+# 2. The connectivity node is removed. In 1.2.0 it counts with the unregistered template atlas (QSIRecon
+#    issue #399); UnifiedNeuroPrep recounts the same four measures on the DWI-registered atlas.
+# Tracking and SIFT2 are unchanged: MSMT-CSD, iFOD2, 10,000,000 streamlines, 30-250 mm, power 0.33.
+anatomical:
+- mrtrix_5tt_hsvs
+name: mrtrix_multishell_msmt_hsvs
+nodes:
+-   action: csd
+    input: qsirecon
+    name: msmt_csd
+    parameters:
+        fod:
+            algorithm: msmt_csd
+            max_sh:
+            - 8
+            - 8
+            - 8
+        mtnormalize: true
+        response:
+            algorithm: dhollander
+    qsirecon_suffix: MRtrix3_act-HSVS
+    software: MRTrix3
+-   action: tractography
+    input: msmt_csd
+    name: track_ifod2
+    parameters:
+        method_5tt: hsvs
+        sift2: {}
+        tckgen:
+            algorithm: iFOD2
+            backtrack: true
+            crop_at_gmwmi: true
+            max_length: 250
+            min_length: 30
+            power: 0.33
+            quiet: true
+            select: 10000000
+        use_5tt: true
+        use_sift2: true
+    qsirecon_suffix: MRtrix3_act-HSVS
+    software: MRTrix3
+space: T1w
