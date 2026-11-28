@@ -1,0 +1,36 @@
+{
+  "title": "Unified Agentic Brain Neuroimaging Preprocessing Pipeline",
+  "upload_type": "software",
+  "description": "UnifiedNeuroPrep brings DICOM conversion, BIDS inventory, multimodal preprocessing (structural MRI, resting-state functional MRI, diffusion MRI, FLAIR white-matter hyperintensities and EEG) and QC review into one local workflow. It runs established tools in containers, keeps every derivative, report and QC record, and writes local packages with a manifest, run provenance, a reproducibility level and a methods text.",
+  "creators": [
+    {
+      "name": "Wang, Chenhui",
+      "affiliation": "Stanford Precision Neurointelligence Lab"
+    },
+    {
+      "name": "Zhang, Mark Yu",
+      "affiliation": "Stanford Precision Neurointelligence Lab"
+    }
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "keywords": [
+    "neuroimaging",
+    "preprocessing",
+    "BIDS",
+    "MRI",
+    "fMRI",
+    "diffusion MRI",
+    "EEG",
+    "reproducibility",
+    "provenance",
+    "quality control"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "name": "unifiedneuroprep",
+  "description": "Agent skills for multimodal neuroimaging preprocessing (sMRI, fMRI, DWI, FLAIR, EEG), QC review, data organization and data transfer. Each skill folder is self-contained.",
+  "owner": {
+    "name": "UnifiedNeuroPrep contributors",
+    "url": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep"
+  },
+  "plugins": [
+    {
+      "name": "unifiedneuroprep-skills",
+      "source": "./skills",
+      "description": "All UnifiedNeuroPrep agent skills (afni-spm-conn, data-transfer, dcm2niix-bids, dipy-tool, dsi-studio-tool, dwi-preprocessing, eeg-preprocessing, flair-wmh, fmriprep-tool, freesurfer-tool, fsl-tool, hcp-pipelines, mne-eeg-tool, mri-data-organization, mri-preprocessing, mrtrix3-tool, nilearn-tool, qc-review, qsiprep-tool, using-neuro-skills, wmh-segmentation). Install either this bundle or single skills, not both.",
+      "skills": [
+        "./"
+      ],
+      "category": "science",
+      "keywords": [
+        "neuroimaging",
+        "bids",
+        "mri",
+        "eeg",
+        "preprocessing"
+      ],
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "afni-spm-conn",
+      "source": "./skills/afni-spm-conn",
+      "description": "This skill should be used for ANY AFNI, SPM, CAT12 or CONN toolbox task: afni_proc.py blocks and censoring, 3dTshift/3dvolreg, SPM/CAT12 segmentation, DARTEL/Shooting, VBM, SPM first-level GLM and DCM effective connectivity, CONN batch (setup, denoising, ROI-to-ROI, seed-to-voxel), MNI normalizat...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "data-transfer",
+      "source": "./skills/data-transfer",
+      "description": "Moving neuroimaging data reliably - inventory and size of a remote before downloading, filters (only the modalities needed, always with phenotype files), resumable downloads from public S3 buckets, OpenNeuro, DataLad / git-annex datasets, rclone cloud remotes, HTTPS and Aspera portals, IP-locked...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "dcm2niix-bids",
+      "source": "./skills/dcm2niix-bids",
+      "description": "This skill should be used for ANY DICOM-to-NIfTI or BIDS organization step, even one command: dcm2niix flags, heudiconv heuristics, BIDS folder and file naming, bids-validator, sidecar JSON fields (RepetitionTime, SliceTiming, PhaseEncodingDirection, TotalReadoutTime, IntendedFor, B0FieldIdentifi...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "dipy-tool",
+      "source": "./skills/dipy-tool",
+      "description": "This skill should be used for ANY DIPY or Python diffusion step, even one call: gradient tables and b0 thresholds, patch2self / mppca / localpca / nlmeans denoising, median_otsu brain masks, TensorModel and DKI fits, FA / MD / RD / AD maps, ROI statistics with a label image, CSD and tracking.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "dsi-studio-tool",
+      "source": "./skills/dsi-studio-tool",
+      "description": "This skill should be used for ANY DSI Studio task: SRC and FIB file creation, GQI reconstruction, fiber tracking, connectivity matrix export, DSI or non-shelled q-space data.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "dwi-preprocessing",
+      "source": "./skills/dwi-preprocessing",
+      "description": "Diffusion MRI preprocessing and structural connectivity of a BIDS dataset with QSIPrep 1.1.1, QSIRecon 1.2.0, MRtrix3 3.0.4 and DSI Studio - pre-flight of gradients and metadata (bval/bvec, b0, shells or no shells, phase encoding, readout time, run sidecars, field-map links), choosing head-motion...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "eeg-preprocessing",
+      "source": "./skills/eeg-preprocessing",
+      "description": "Resting-state EEG preprocessing of any BIDS EEG dataset with MNE-Python, PyPREP and ICLabel - pre-flight of headers, sidecars and events (line frequency, online reference, montage, truncated files, eye-state conditions), eyes-open / eyes-closed condition blocks with a per-condition minimum durati...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "flair-wmh",
+      "source": "./skills/flair-wmh",
+      "description": "White-matter hyperintensity (WMH) segmentation from BIDS T1w + FLAIR with LST-AI on CPU, made repeatable (greedy affine without random jitter), plus optional regional WMH measures with FreeSurfer and FSL - periventricular vs deep, lobar (MNI structural atlas), JHU white-matter labels, FreeSurfer...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "fmriprep-tool",
+      "source": "./skills/fmriprep-tool",
+      "description": "This skill should be used for ANY fMRIPrep, sMRIPrep or XCP-D task, even one run: fmriprep participant command lines (--output-spaces, --fs-license-file, --anat-only, --fs-no-reconall, --cifti-output, --use-syn-sdc, work dir, threads/memory), reusing derivatives, confounds TSV columns, xcp_d deno...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "freesurfer-tool",
+      "source": "./skills/freesurfer-tool",
+      "description": "This skill should be used for ANY FreeSurfer task, even one step: recon-all (full, resume, -parallel/-openmp, -T2pial, -FLAIRpial, -hires), FastSurfer, mri_synthseg, SAMSEG, hippocampal/thalamic modules, asegstats2table, aparcstats2table, mri_segstats, mris_anatomical_stats, mri_convert, longitud...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "fsl-tool",
+      "source": "./skills/fsl-tool",
+      "description": "This skill should be used for ANY task that runs, plans or reviews FSL commands, even a single command: bet, fast, run_first_all, fsl_anat, flirt, fnirt, applywarp, mcflirt, fsl_motion_outliers, feat, melodic, fix, dual_regression, randomise, topup, eddy, dtifit, bedpostx, probtrackx2, xtract, TBSS.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "hcp-pipelines",
+      "source": "./skills/hcp-pipelines",
+      "description": "This skill should be used for ANY HCP Pipelines task: PreFreeSurfer, FreeSurfer, PostFreeSurfer, fMRIVolume, fMRISurface, ICA-FIX, MSMAll, DiffusionPreprocessing, probtrackx in HCP space, grayordinates / CIFTI (.dtseries.nii), gradient distortion coefficients, required inputs and outputs.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "mne-eeg-tool",
+      "source": "./skills/mne-eeg-tool",
+      "description": "This skill should be used for ANY EEG task with MNE-Python, EEGLAB or FieldTrip, even one step: reading EDF/BDF/BrainVision/EGI files, montages, filtering and line noise, re-referencing, bad channels, ICA and ICLabel, epochs and autoreject, ERPs, PSD/spectra, time-frequency, connectivity, source...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "mri-data-organization",
+      "source": "./skills/mri-data-organization",
+      "description": "Organize preprocessed MRI results (FreeSurfer T1 and tables, per-run atlas ROI time series and FC, QC) plus phenotypes into analysis-ready, verifiable subject/visit tables and checksummed packages (plain Python / pandas / nibabel; the optional UnifiedNeuroPrep CLI automates inventory and packaging).",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "mri-preprocessing",
+      "source": "./skills/mri-preprocessing",
+      "description": "Structural MRI and resting-state (or one-task) fMRI preprocessing of a BIDS dataset with fMRIPrep + FreeSurfer, run once per visit, followed by atlas ROI time series and functional connectivity with nilearn, FreeSurfer feature tables, a skull-stripped T1 and MNI atlas volumes.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "mrtrix3-tool",
+      "source": "./skills/mrtrix3-tool",
+      "description": "This skill should be used for ANY MRtrix3 task, even one command: dwidenoise, mrdegibbs, dwifslpreproc, dwibiascorrect, dwi2mask, dwi2response, dwi2fod, mtnormalise, 5ttgen, tckgen, tcksift2, tck2connectome, labelconvert, fixel-based analysis.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "nilearn-tool",
+      "source": "./skills/nilearn-tool",
+      "description": "This skill should be used for ANY nilearn or Python fMRI analysis step, even one call: load_confounds / load_confounds_strategy, NiftiLabelsMasker, NiftiMasker, NiftiSpheresMasker, ConnectivityMeasure, seed-to-voxel correlation maps, FirstLevelModel / SecondLevelModel, contrasts, atlas ROI time s...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "qc-review",
+      "source": "./skills/qc-review",
+      "description": "Review the QC of a finished preprocessed neuroimaging dataset efficiently and record every decision - sMRI (fMRIPrep/FreeSurfer), fMRI, DWI (QSIPrep/QSIRecon), FLAIR/WMH (LST-AI) and EEG (MNE).",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "qsiprep-tool",
+      "source": "./skills/qsiprep-tool",
+      "description": "This skill should be used for ANY QSIPrep or QSIRecon task, even one run: qsiprep participant runs (head-motion model, SHORELine/3dSHORE for non-shelled data, denoising, SDC, output resolution), QSIRecon reconstruction specs per scan, atlases and connectivity outputs, completion checks.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "using-neuro-skills",
+      "source": "./skills/using-neuro-skills",
+      "description": "This skill should be used at the start of EVERY neuroimaging task (MRI, fMRI, DWI, EEG, FLAIR/WMH, BIDS; planning, commands or code; even a single command) - it asks the agent to open the matching tool skill before answering and lists which UnifiedNeuroPrep skill covers which tool.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "wmh-segmentation",
+      "source": "./skills/wmh-segmentation",
+      "description": "This skill should be used for ANY white-matter hyperintensity or FLAIR lesion task: LST-AI, LST-LPA/LGA, BIANCA, SAMSEG, nnU-Net WMH models, WMH-SynthSeg, lesion masks, periventricular/deep split, WMH volume and QC.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    }
+  ]
+}

@@ -1,0 +1,727 @@
+{
+ "contract_version": "1.0",
+ "server": "unifiedneuroprep",
+ "tools": {
+  "dataset_catalog": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Dataset catalog"
+   },
+   "description": "[experimental] The public dataset catalog of this repository (website/dataset-counts.js and dataset-details.js): totals and one line per dataset, or the details of the datasets whose name matches.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "description": "datasets (default 100, max 200)",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "name": {
+      "description": "optional dataset name or part of it",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "datasets": "integer",
+    "entries": "integer",
+    "files": [
+     "string"
+    ],
+    "list": [
+     {
+      "about": "string",
+      "category": "string",
+      "longitudinal": "boolean",
+      "name": "string",
+      "subjects": "integer"
+     },
+     {
+      "about": "string",
+      "child_studies": "integer",
+      "name": "string",
+      "subjects": "integer"
+     }
+    ],
+    "note": "string",
+    "subjects": "integer",
+    "truncated": "boolean"
+   },
+   "tier": "experimental",
+   "version": 1
+  },
+  "doctor": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "doctor"
+   },
+   "description": "[experimental] Read-only install self-check for this project (as ./run.sh doctor): Python, container runtime, images, FreeSurfer license, CPU, memory, disk, Slurm, input and output folders; OK/WARN/FAIL with a fix hint each.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "checks": [
+     {
+      "detail": "string",
+      "name": "string",
+      "status": "string"
+     },
+     {
+      "detail": "string",
+      "fix": "string",
+      "name": "string",
+      "status": "string"
+     }
+    ],
+    "exit_code": "integer",
+    "summary": {
+     "FAIL": "integer",
+     "INFO": "integer",
+     "OK": "integer",
+     "WARN": "integer"
+    }
+   },
+   "tier": "experimental",
+   "version": 1
+  },
+  "draft_qc_note": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Draft a QC note"
+   },
+   "description": "[experimental] Draft a QC note for one target from local QC evidence (text only; nothing is recorded).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "description": "optional accept, rerun or exclude",
+      "type": "string"
+     },
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     },
+     "route": {
+      "description": "route name",
+      "type": "string"
+     },
+     "target": {
+      "description": "sub-<label>[_ses-<label>] or all",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "draft_note": "string",
+    "evidence": [
+     "string"
+    ],
+    "status": "string"
+   },
+   "tier": "experimental",
+   "version": 1
+  },
+  "explain_failure": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Explain a failure"
+   },
+   "description": "Run records, Slurm attempts, left-out reason, last error lines and the matching failure signature (cause, fix, retry class, lesson) of one unit.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     },
+     "unit": {
+      "description": "<route>:sub-<label>[:ses-<label>]",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "failure_signature": "string",
+    "last_error_lines": [
+     {
+      "file": "string",
+      "text": "string"
+     }
+    ],
+    "left_out": [
+     {
+      "category": "string",
+      "evidence": "string",
+      "reason": "string",
+      "session_id": "string",
+      "status": "string"
+     }
+    ],
+    "logs": [
+     "string"
+    ],
+    "rerun_fixable_hints": [],
+    "retry_rule": "string",
+    "run_records": [
+     {
+      "exit_code": "integer",
+      "file": "string",
+      "log": "string",
+      "status": "string"
+     }
+    ],
+    "slurm": "string",
+    "unit": "string"
+   },
+   "tier": "stable",
+   "version": 2
+  },
+  "explain_step": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Explain a processing step"
+   },
+   "description": "The plain-language notes of one processing step: why it is there, what it does, output, what changes in the signal, main limitation. Without a step: the list of steps.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "step": {
+      "description": "<route>:<key> or key, e.g. fmri:denoise, dwi:mrtrix, all:finish",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "notes": [
+     {
+      "does": [
+       "string"
+      ],
+      "id": "string",
+      "limit": "string",
+      "output": "string",
+      "signal": "string",
+      "step": "string",
+      "title": "string",
+      "why": "string"
+     }
+    ],
+    "parts": [],
+    "step": "string",
+    "title": "string"
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "left_out": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Left-out units"
+   },
+   "description": "Visits a route did not process with their reasons (left_out.tsv) and pre-flight findings (preflight.tsv).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "description": "rows (default 30, max 200)",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     },
+     "route": {
+      "description": "optional route name",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "fmri": {
+     "by_category": {
+      "not_processed": "integer"
+     },
+     "left_out": [
+      {
+       "category": "string",
+       "participant_id": "string",
+       "reason": "string",
+       "session_id": "string",
+       "status": "string"
+      }
+     ],
+     "left_out_total": "integer",
+     "preflight_counts": {
+      "WARN no_fieldmap": "integer"
+     },
+     "preflight_errors": []
+    }
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "list_projects": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Configured projects"
+   },
+   "description": "The projects this server was started with: name, project.toml path and routes.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "resultShape": {
+    "note": "string",
+    "projects": [
+     {
+      "config": "string",
+      "name": "string",
+      "project": "string",
+      "routes": [
+       "string"
+      ]
+     }
+    ]
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "log_search": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Search logs"
+   },
+   "description": "Lines containing a text (case-insensitive) in one unit's logs or one text file under the output.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "description": "matches (default 30, max 100)",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "path": {
+      "description": "file relative to <output>",
+      "type": "string"
+     },
+     "pattern": {
+      "description": "plain text",
+      "type": "string"
+     },
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     },
+     "unit": {
+      "description": "<route>:sub-<label>[:ses-<label>]",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "matches": [
+     {
+      "file": "string",
+      "line": "integer",
+      "text": "string"
+     }
+    ],
+    "pattern": "string",
+    "truncated": "boolean"
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "log_tail": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Log or text file tail"
+   },
+   "description": "Last lines of one unit's newest log, or of one text file under the output.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "lines": {
+      "description": "default 60, max 200",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "path": {
+      "description": "file relative to <output>",
+      "type": "string"
+     },
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     },
+     "unit": {
+      "description": "<route>:sub-<label>[:ses-<label>]",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "file": "string",
+    "lines": [
+     "string"
+    ]
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "plan": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Processing plan"
+   },
+   "description": "Routes ready/skip/blocked with reasons and left-out counts (runs the pre-flight like ./run.sh plan).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "left_out_tables": [
+     "string"
+    ],
+    "stages": [
+     {
+      "left_out": "integer",
+      "reason": "string",
+      "route": "string",
+      "status": "string",
+      "visits": "integer"
+     }
+    ]
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "processing_log": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Processing log"
+   },
+   "description": "The plain-language processing log (<output>/logs/processing_log.md): what ran when, with counts; the last entries, or the entries containing a text. Step notes are left out (use explain_step).",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "description": "matching entries (default 20, max 60)",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "lines": {
+      "description": "default 60, max 200",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "pattern": {
+      "description": "optional plain text",
+      "type": "string"
+     },
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "file": "string",
+    "lines": [
+     "string"
+    ],
+    "note": "string"
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "project_summary": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Project inventory summary"
+   },
+   "description": "Inventory counts: sessions, subjects, cross/long visit structure, visits per modality.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "cross_sectional_subjects": "integer",
+    "fmri_task": "string",
+    "index": "string",
+    "longitudinal_subjects": "integer",
+    "max_visits_per_subject": "integer",
+    "modalities": [
+     "string"
+    ],
+    "project": "string",
+    "sessions": "integer",
+    "subjects": "integer",
+    "visits_with": {
+     "dwi": "integer",
+     "eeg": "integer",
+     "flair": "integer",
+     "fmri": "integer",
+     "smri": "integer"
+    }
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "propose_action": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Propose a command (not executed)"
+   },
+   "description": "Return the exact ./run.sh command for a state-changing action (run, retry, cancel or review) so the user can run it in a terminal. Nothing is executed or recorded by this tool.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "description": "run, retry (run --retry-failed), cancel, or review",
+      "enum": [
+       "run",
+       "retry",
+       "cancel",
+       "review"
+      ],
+      "type": "string"
+     },
+     "decision": {
+      "description": "review: accept, rerun or exclude",
+      "type": "string"
+     },
+     "evidence": {
+      "description": "review: optional list of files relative to <output>",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "modality": {
+      "description": "review: route",
+      "type": "string"
+     },
+     "note": {
+      "description": "review: reason text",
+      "type": "string"
+     },
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     },
+     "target": {
+      "description": "review: sub-<label>[_ses-<label>] or all",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "type": "object"
+   },
+   "resultShape": {
+    "command": "string",
+    "run_from": "string",
+    "status": "string",
+    "summary": "string"
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "qc_summary": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "QC summary"
+   },
+   "description": "The collected QC index qc_summary.json: attention, flag counts, review items, latest decisions.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "description": "review items per route (default 20, max 100)",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     },
+     "route": {
+      "description": "optional route name",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "file": "string",
+    "note": "string",
+    "routes": [
+     {
+      "attention": "string",
+      "latest_decisions": {},
+      "native_html_reports": "integer",
+      "review_flag_counts": {
+       "mean_fd": "integer"
+      },
+      "review_items": [
+       "string"
+      ],
+      "review_items_total": "integer",
+      "route": "string",
+      "run_records": "integer"
+     }
+    ],
+    "updated": "string"
+   },
+   "tier": "stable",
+   "version": 1
+  },
+  "status": {
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true,
+    "title": "Processing status"
+   },
+   "description": "Processing status: Slurm units per route and job ids (./run.sh status), the local workbench job, and local run records per route.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "project": {
+      "description": "project name from list_projects (optional with one project)",
+      "enum": [
+       "Contract"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "resultShape": {
+    "local_job": {
+     "error": "string",
+     "phase": "string",
+     "started_at": "string",
+     "status": "string",
+     "updated_at": "string"
+    },
+    "processing_log": "string",
+    "run_records": {
+     "fmri": {
+      "failed": "integer"
+     }
+    },
+    "slurm": "string"
+   },
+   "tier": "stable",
+   "version": 1
+  }
+ }
+}
