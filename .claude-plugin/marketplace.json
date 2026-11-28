@@ -1,0 +1,84 @@
+{
+  "name": "unifiedneuroprep",
+  "description": "Agent skills for multimodal neuroimaging preprocessing (sMRI, fMRI, DWI, FLAIR, EEG), QC review, data organization and data transfer. Each skill folder is self-contained.",
+  "owner": {
+    "name": "UnifiedNeuroPrep contributors",
+    "url": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep"
+  },
+  "plugins": [
+    {
+      "name": "unifiedneuroprep-skills",
+      "source": "./skills",
+      "description": "All UnifiedNeuroPrep agent skills (data-transfer, dwi-preprocessing, eeg-preprocessing, flair-wmh, mri-data-organization, mri-preprocessing, qc-review). Install either this bundle or single skills, not both.",
+      "skills": [
+        "./"
+      ],
+      "category": "science",
+      "keywords": [
+        "neuroimaging",
+        "bids",
+        "mri",
+        "eeg",
+        "preprocessing"
+      ],
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "data-transfer",
+      "source": "./skills/data-transfer",
+      "description": "Moving neuroimaging data reliably - inventory and size of a remote before downloading, filters (only the modalities needed, always with phenotype files), resumable downloads from public S3 buckets, OpenNeuro, DataLad / git-annex datasets, rclone cloud remotes, HTTPS and Aspera portals, IP-locked...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "dwi-preprocessing",
+      "source": "./skills/dwi-preprocessing",
+      "description": "Diffusion MRI preprocessing and structural connectivity of a BIDS dataset with QSIPrep 1.1.1, QSIRecon 1.2.0, MRtrix3 3.0.4 and DSI Studio - pre-flight of gradients and metadata (bval/bvec, b0, shells or no shells, phase encoding, readout time, run sidecars, field-map links), choosing head-motion...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "eeg-preprocessing",
+      "source": "./skills/eeg-preprocessing",
+      "description": "Resting-state EEG preprocessing of any BIDS EEG dataset with MNE-Python, PyPREP and ICLabel - pre-flight of headers, sidecars and events (line frequency, online reference, montage, truncated files, eye-state conditions), eyes-open / eyes-closed condition blocks with a per-condition minimum durati...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "flair-wmh",
+      "source": "./skills/flair-wmh",
+      "description": "White-matter hyperintensity (WMH) segmentation from BIDS T1w + FLAIR with LST-AI on CPU, made repeatable (greedy affine without random jitter), plus optional regional WMH measures with FreeSurfer and FSL - periventricular vs deep, lobar (MNI structural atlas), JHU white-matter labels, FreeSurfer...",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "mri-data-organization",
+      "source": "./skills/mri-data-organization",
+      "description": "Organize preprocessed MRI results (FreeSurfer T1 and tables, per-run atlas ROI time series and FC, QC) plus phenotypes into analysis-ready, verifiable subject/visit tables and checksummed packages (plain Python / pandas / nibabel; the optional UnifiedNeuroPrep CLI automates inventory and packaging).",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "mri-preprocessing",
+      "source": "./skills/mri-preprocessing",
+      "description": "Structural MRI and resting-state (or one-task) fMRI preprocessing of a BIDS dataset with fMRIPrep + FreeSurfer, run once per visit, followed by atlas ROI time series and functional connectivity with nilearn, FreeSurfer feature tables, a skull-stripped T1 and MNI atlas volumes.",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    },
+    {
+      "name": "qc-review",
+      "source": "./skills/qc-review",
+      "description": "Review the QC of a finished preprocessed neuroimaging dataset efficiently and record every decision - sMRI (fMRIPrep/FreeSurfer), fMRI, DWI (QSIPrep/QSIRecon), FLAIR/WMH (LST-AI) and EEG (MNE).",
+      "category": "science",
+      "homepage": "https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep",
+      "license": "MIT"
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+roi_id	roi_name	n_vertices	kept	reason
+2001	AAL116_2001	454	True	
+2002	AAL116_2002	489	True	
+2101	AAL116_2101	297	True	
+2102	AAL116_2102	359	True	
+2111	AAL116_2111	91	True	
+2112	AAL116_2112	123	True	
+2201	AAL116_2201	465	True	
+2202	AAL116_2202	530	True	
+2211	AAL116_2211	74	True	
+2212	AAL116_2212	71	True	
+2301	AAL116_2301	125	True	
+2302	AAL116_2302	153	True	
+2311	AAL116_2311	279	True	
+2312	AAL116_2312	224	True	
+2321	AAL116_2321	175	True	
+2322	AAL116_2322	139	True	
+2331	AAL116_2331	189	True	
+2332	AAL116_2332	219	True	
+2401	AAL116_2401	228	True	
+2402	AAL116_2402	266	True	
+2501	AAL116_2501	50	True	
+2502	AAL116_2502	74	True	
+2601	AAL116_2601	219	True	
+2602	AAL116_2602	198	True	
+2611	AAL116_2611	67	True	
+2612	AAL116_2612	85	True	
+2701	AAL116_2701	84	True	
+2702	AAL116_2702	110	True	
+3001	AAL116_3001	367	True	
+3002	AAL116_3002	405	True	
+4001	AAL116_4001	223	True	
+4002	AAL116_4002	199	True	
+4011	AAL116_4011	421	True	
+4012	AAL116_4012	468	True	
+4021	AAL116_4021	101	True	
+4022	AAL116_4022	80	True	
+4101	AAL116_4101	284	True	
+4102	AAL116_4102	268	True	
+4111	AAL116_4111	128	True	
+4112	AAL116_4112	176	True	
+4201	AAL116_4201	50	True	
+4202	AAL116_4202	72	True	
+5001	AAL116_5001	283	True	
+5002	AAL116_5002	245	True	
+5011	AAL116_5011	143	True	
+5012	AAL116_5012	180	True	
+5021	AAL116_5021	246	True	
+5022	AAL116_5022	249	True	
+5101	AAL116_5101	146	True	
+5102	AAL116_5102	141	True	
+5201	AAL116_5201	398	True	
+5202	AAL116_5202	252	True	
+5301	AAL116_5301	97	True	
+5302	AAL116_5302	96	True	
+5401	AAL116_5401	264	True	
+5402	AAL116_5402	278	True	
+6001	AAL116_6001	605	True	
+6002	AAL116_6002	618	True	
+6101	AAL116_6101	272	True	
+6102	AAL116_6102	173	True	
+6201	AAL116_6201	451	True	
+6202	AAL116_6202	209	True	
+6211	AAL116_6211	190	True	
+6212	AAL116_6212	333	True	
+6221	AAL116_6221	187	True	
+6222	AAL116_6222	218	True	
+6301	AAL116_6301	473	True	
+6302	AAL116_6302	480	True	
+6401	AAL116_6401	188	True	
+6402	AAL116_6402	133	True	
+7001	AAL116_7001	27	True	
+7002	AAL116_7002	8	True	
+7011	AAL116_7011	7	True	
+7012	AAL116_7012	0	False	fewer than 3 cortical source vertices
+7021	AAL116_7021	0	False	fewer than 3 cortical source vertices
+7022	AAL116_7022	0	False	fewer than 3 cortical source vertices
+7101	AAL116_7101	105	True	
+7102	AAL116_7102	105	True	
+8101	AAL116_8101	35	True	
+8102	AAL116_8102	48	True	
+8111	AAL116_8111	356	True	
+8112	AAL116_8112	466	True	
+8121	AAL116_8121	98	True	
+8122	AAL116_8122	109	True	
+8201	AAL116_8201	640	True	
+8202	AAL116_8202	503	True	
+8211	AAL116_8211	34	True	
+8212	AAL116_8212	68	True	
+8301	AAL116_8301	344	True	
+8302	AAL116_8302	315	True	
+9001	AAL116_9001	0	False	fewer than 3 cortical source vertices
+9002	AAL116_9002	0	False	fewer than 3 cortical source vertices
+9011	AAL116_9011	0	False	fewer than 3 cortical source vertices
+9012	AAL116_9012	0	False	fewer than 3 cortical source vertices
+9021	AAL116_9021	0	False	fewer than 3 cortical source vertices
+9022	AAL116_9022	0	False	fewer than 3 cortical source vertices
+9031	AAL116_9031	0	False	fewer than 3 cortical source vertices
+9032	AAL116_9032	1	False	fewer than 3 cortical source vertices
+9041	AAL116_9041	0	False	fewer than 3 cortical source vertices
+9042	AAL116_9042	0	False	fewer than 3 cortical source vertices
+9051	AAL116_9051	0	False	fewer than 3 cortical source vertices
+9052	AAL116_9052	0	False	fewer than 3 cortical source vertices
+9061	AAL116_9061	0	False	fewer than 3 cortical source vertices
+9062	AAL116_9062	0	False	fewer than 3 cortical source vertices
+9071	AAL116_9071	0	False	fewer than 3 cortical source vertices
+9072	AAL116_9072	0	False	fewer than 3 cortical source vertices
+9081	AAL116_9081	0	False	fewer than 3 cortical source vertices
+9082	AAL116_9082	0	False	fewer than 3 cortical source vertices
+9100	AAL116_9100	0	False	fewer than 3 cortical source vertices
+9110	AAL116_9110	0	False	fewer than 3 cortical source vertices
+9120	AAL116_9120	0	False	fewer than 3 cortical source vertices
+9130	AAL116_9130	0	False	fewer than 3 cortical source vertices
+9140	AAL116_9140	0	False	fewer than 3 cortical source vertices
+9150	AAL116_9150	0	False	fewer than 3 cortical source vertices
+9160	AAL116_9160	0	False	fewer than 3 cortical source vertices
+9170	AAL116_9170	0	False	fewer than 3 cortical source vertices

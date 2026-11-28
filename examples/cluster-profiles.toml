@@ -1,0 +1,50 @@
+# Reusable Slurm cluster profiles for UnifiedNeuroPrep (generic example; replace every value with your site's).
+#
+# Keep one file like this per cluster and point every project at it:
+#
+#   [slurm]
+#   profiles_file = "/path/to/cluster-profiles.toml"   # relative paths are relative to project.toml
+#   profile = "cpu"                                      # which [profiles.<name>] to use
+#   qos = "long"                                         # keys set here override the profile's
+#
+# A profile takes any [slurm] key: account, partition (one name or a list; Slurm starts the job on the first
+# listed partition with room), qos, constraint (a node-feature expression), setup (shell lines run first in every
+# job), extra_args, requeue, max_concurrent, max_array_size, max_retries, max_time, max_mem_gb, and per-route
+# tables [profiles.<name>.<route>] with cpus, mem_gb and time (routes: smri, fmri, dwi, flair, eeg, finish; eeg also
+# takes subjects_per_task).
+# Profiles can also live in project.toml as [slurm.profiles.<name>]; one there replaces a file profile of the same
+# name.
+#
+# Check a profile before the first run (read-only, uses sinfo and sacctmgr):
+#   ./run.sh doctor project.toml          # FAIL when a partition, account, QOS or constraint feature is unknown
+#   ./run.sh run project.toml --dry-run   # job scripts, arrays, sizes and dependencies, nothing submitted
+# Discover your site's values with: sinfo -o "%P %l %m %f", sacctmgr show assoc user=$USER format=account,partition,qos
+
+[profiles.cpu]
+account = "my_account"
+partition = ["normal", "long"]
+qos = "normal"
+# constraint = "cpu_gen_a|cpu_gen_b"     # node features from sinfo -o %f; avoids a slow node class
+setup = ["module load apptainer"]
+max_time = "2-00:00:00"                  # the partition's time limit: caps every request and enlarged retries
+max_mem_gb = 128                         # cap for enlarged retries (the largest node memory you may use)
+
+[profiles.cpu.fmri]
+time = "24:00:00"
+mem_gb = 48
+
+[profiles.cpu.smri]
+time = "24:00:00"
+mem_gb = 48
+
+[profiles.cpu.finish]
+time = "06:00:00"
+
+# A preemptible partition: cheaper or faster to start, but tasks may be stopped and requeued (finished steps are
+# kept on resume). Keep requeue on.
+[profiles.preemptible]
+account = "my_account"
+partition = "preemptible"
+requeue = true
+max_concurrent = 200
+setup = ["module load apptainer"]

@@ -1,0 +1,15 @@
+[project]
+name = "ExampleStudy"
+bids = "/path/to/BIDS"
+output = "/path/to/output"
+modalities = ["eeg"]
+
+[execution]
+backend = "local"
+
+[eeg]
+runtime = "auto" # Or "python" with python = "/path/to/venv/bin/python"
+image = "unifiedneuroprep:0.1"
+event_column = "trial_type"
+open_labels = ["EO", "eyes_open", "eyes open"]
+closed_labels = ["EC", "eyes_closed", "eyes closed"]

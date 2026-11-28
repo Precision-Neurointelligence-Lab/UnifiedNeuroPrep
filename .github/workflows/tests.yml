@@ -1,0 +1,53 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Releases amend and force-push main in bursts; keep only the newest run per ref.
+# The group name differs from the Pages workflow's "github-pages" group.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Unit tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests
+
+      - name: Check website JavaScript syntax
+        run: |
+          for file in website/*.js; do
+            node --check "$file"
+          done
+
+      - name: Check shell script syntax
+        run: |
+          git ls-files -z -- run.sh 'pipelines/**/*.sh' 'skills/**/*.sh' | xargs -0 -r -n1 bash -n
