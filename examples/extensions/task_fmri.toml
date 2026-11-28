@@ -1,0 +1,5 @@
+name = "task_fmri"
+input_glob = "func/*_task-*_bold.nii.gz"
+entry = "pipelines/task_fmri/run_all.sh"
+required_tools = ["fmriprep_image", "fs_license"]
+required_assets = []

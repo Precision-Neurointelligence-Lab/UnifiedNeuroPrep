@@ -1,0 +1,5 @@
+name = "pet"
+input_glob = "pet/*_pet.nii.gz"
+entry = "pipelines/pet/run_all.sh"
+required_tools = ["pet_image"]
+required_assets = []

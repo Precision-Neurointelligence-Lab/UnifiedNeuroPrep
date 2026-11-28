@@ -1,0 +1,60 @@
+[project]
+name = "ExampleStudy"
+bids = "/path/to/BIDS"
+output = "/path/to/output"
+modalities = ["smri", "fmri", "dwi", "eeg", "flair"]
+
+[execution]
+backend = "local"
+container_runtime = "auto" # Docker tags use Docker; .sif or docker:// images use Apptainer.
+# max_threads = 4
+# memory_gb = 16 # Only set to the actual memory allocated to this run.
+# work_dir = "/short/writable/work" # Optional persistent override; long default paths use short temporary work automatically.
+
+[images]
+fmriprep = "nipreps/fmriprep:25.2.7"
+qsiprep = "pennlinc/qsiprep:1.0.1"
+lstai = "jqmcginnis/lst-ai:v2.0.0-cpu"
+qsirecon = "pennlinc/qsirecon:1.2.0"
+# flair_regional = "/path/to/fsl-freesurfer-nibabel-scipy-image.sif"
+
+[tools]
+fs_license = "/path/to/freesurfer-license.txt"
+
+[fmri]
+task = "rest"
+atlas_dir = "bundled" # Included 2009c atlas set; use an absolute directory for your own atlases.
+# atlas_space = "MNI152NLin2009cAsym"
+# Atlas files: atlas-MyAtlas_space-MNI152NLin2009cAsym_dseg.nii.gz
+
+[dwi]
+recon_spec = "dsi_studio_gqi" # Or a MRtrix spec appropriate to the acquisition.
+atlas_dir = "bundled" # Included MNI2009c atlases register to each DWI session automatically.
+connectomes = ["dsi_studio"] # Choose "mrtrix", "dsi_studio", or both when the spec produces both.
+# Custom DWI-grid atlas files: sub-01_ses-1_atlas-MyAtlas_dseg.nii.gz
+
+[flair]
+# atlas_dir = "/path/to/native_FLAIR_atlases"
+# Atlas files: sub-01_ses-1_atlas-Lobes_space-FLAIR_dseg.nii.gz
+# regional = true # Adds FreeSurfer, FSL registration, PV/deep, JHU, lobar and bullseye WMH measures.
+
+[eeg]
+# Docker prepares the included EEG environment automatically on first run.
+# For a custom runtime, see containers/README.md.
+event_column = "trial_type"
+open_labels = ["EO", "eyes_open", "eyes open"]
+closed_labels = ["EC", "eyes_closed", "eyes closed"]
+ica = true # PyPREP/ICLabel when electrode coordinates are available; fallback QC otherwise.
+source = false # Set true to compute fsaverage ROI power and connectivity (needs >=8 GiB).
+# montage = "standard_1020" # Set only if this montage accurately matches the acquisition.
+# source_atlas = "Schaefer2018_200Parcels_7Networks_order" # 100/200/300/400 are bundled.
+
+[phenotype]
+# file = "/path/to/phenotypes.csv"
+
+[phenotype.columns]
+participant_id = "participant_id"
+session_id = "session_id"
+sex = "sex"
+diagnosis = "diagnosis"
+age = "age"

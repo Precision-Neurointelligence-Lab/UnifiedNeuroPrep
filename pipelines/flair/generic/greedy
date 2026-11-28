@@ -1,0 +1,13 @@
+#!/bin/sh
+# Make LST-AI affine registration repeatable; pass all other greedy calls through.
+real=/usr/local/bin/greedy
+affine=0
+jitter=0
+for argument in "$@"; do
+  [ "$argument" = "-a" ] && affine=1
+  [ "$argument" = "-jitter" ] && jitter=1
+done
+if [ "$affine" = 1 ] && [ "$jitter" = 0 ]; then
+  exec "$real" -jitter 0 "$@"
+fi
+exec "$real" "$@"

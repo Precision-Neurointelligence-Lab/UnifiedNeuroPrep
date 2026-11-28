@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Please cite the software repository by its title and URL."
+title: "Unified Agentic Brain Neuroimaging Preprocessing Pipeline"
+authors:
+  - name: Stanford Precision Neurointelligence Lab
+version: 0.1.0
+url: https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep
+repository-code: https://github.com/Precision-Neurointelligence-Lab/UnifiedNeuroPrep
+license: MIT

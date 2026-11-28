@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unifiedneuroprep"
+version = "0.1.0"
+description = "Dataset-independent orchestration and metadata for multimodal brain preprocessing"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+unifiedneuroprep = "unifiedneuroprep.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

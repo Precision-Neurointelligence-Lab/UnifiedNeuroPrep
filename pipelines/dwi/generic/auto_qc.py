@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Collect QSIPrep session metrics and a native DWI brain-mask review figure."""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from pathlib import Path
+import re
+
+import nibabel as nib
+from nibabel.processing import resample_from_to
+import numpy as np
+
+
+KEYS = ("mean_fd", "max_fd", "max_rel_translation", "t1_dice_distance", "raw_num_bad_slices",
+        "t1_num_bad_slices", "raw_neighbor_corr", "t1_neighbor_corr",
+        "CNR0_median", "CNR1_median", "raw_num_directions", "raw_max_b")
+
+
+def metrics(path: Path) -> dict:
+    with path.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream, delimiter="\t"))
+    if len(rows) != 1:
+        raise ValueError(f"expected one QSIPrep image QC row: {path}")
+    result = {}
+    for key in KEYS:
+        value = rows[0].get(key)
+        if value in (None, "", "n/a"):
+            continue
+        try:
+            number = float(value)
+        except ValueError as exc:
+            raise ValueError(f"non-numeric {key} in {path}: {value}") from exc
+        if not np.isfinite(number):
+            raise ValueError(f"nonfinite {key} in {path}")
+        result[key] = number
+    if not result:
+        raise ValueError(f"no usable QSIPrep image QC metrics: {path}")
+    return result
+
+
+def image_figure(reference_path: Path, mask_path: Path, out: Path,
+                 t1_mask_path: Path | None = None) -> None:
+    reference, mask_img = nib.load(reference_path), nib.load(mask_path)
+    if reference.shape[:3] != mask_img.shape[:3] or not np.allclose(reference.affine, mask_img.affine, atol=1e-3):
+        raise ValueError("DWI reference and brain mask are on different grids")
+    data = np.asarray(reference.dataobj, dtype=float)
+    if data.ndim != 3:
+        raise ValueError("DWI reference must be three-dimensional")
+    mask = np.asarray(mask_img.dataobj) > 0
+    if not mask.any():
+        raise ValueError("empty DWI brain mask")
+    outline = mask
+    if t1_mask_path is not None:
+        t1 = resample_from_to(nib.load(t1_mask_path), reference, order=0)
+        outline = np.asarray(t1.dataobj) > .5
+        if not outline.any():
+            raise ValueError("T1 brain mask has no overlap with the DWI reference")
+    center = np.rint(np.argwhere(mask).mean(axis=0)).astype(int)
+    panels = []
+    for axis, title in ((0, "Sagittal"), (1, "Coronal"), (2, "Axial")):
+        image = np.take(data, int(center[axis]), axis=axis)
+        labels = np.take(outline, int(center[axis]), axis=axis)
+        sample = [np.linspace(0, n - 1, min(96, n)).round().astype(int) for n in image.shape]
+        image = image[np.ix_(*sample)].T[::-1]
+        labels = labels[np.ix_(*sample)].T[::-1]
+        if not np.isfinite(image).all():
+            raise ValueError("nonfinite DWI reference voxels")
+        low, high = np.percentile(image, (1, 99))
+        gray = np.clip((image - low) / max(high - low, 1e-6) * 255, 0, 255).astype(np.uint8)
+        border = labels & (~np.roll(labels, 1, 0) | ~np.roll(labels, -1, 0) |
+                           ~np.roll(labels, 1, 1) | ~np.roll(labels, -1, 1))
+        pixels = []
+        for y in range(image.shape[0]):
+            for x in range(image.shape[1]):
+                value = int(gray[y, x])
+                color = "#f472b6" if border[y, x] else f"#{value:02x}{value:02x}{value:02x}"
+                pixels.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="{color}"/>')
+        panels.append((title, image.shape[1], image.shape[0], "".join(pixels)))
+    width = sum(item[1] for item in panels) + 40
+    height = max(item[2] for item in panels) + 22
+    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width * 4}" height="{height * 4}" '
+           f'viewBox="0 0 {width} {height}"><rect width="100%" height="100%" fill="#0f172a"/>']
+    offset = 0
+    for title, panel_width, _, pixels in panels:
+        svg.append(f'<text x="{offset}" y="12" fill="white" font-size="10">{title}</text>')
+        svg.append(f'<g transform="translate({offset},20)">{pixels}</g>')
+        offset += panel_width + 20
+    svg.append("</svg>")
+    out.write_text("".join(svg), encoding="utf-8")
+
+
+def native_report(subject: Path) -> tuple[str, int | None, str]:
+    report = subject.parent / f"{subject.name}.html"
+    if not report.is_file():
+        return "missing", None, ""
+    content = report.read_text(encoding="utf-8", errors="replace")
+    marker = content.find('id="errors"')
+    status = "unconfirmed" if marker < 0 else (
+        "clear" if "No errors to report" in content[marker:marker + 3000] else "errors listed")
+    count = re.search(r"Input T1w images:\s*(\d+)", content)
+    correction = re.search(r"Susceptibility distortion correction:\s*(?:<[^>]+>\s*)*([^<\n]+)", content)
+    return status, int(count.group(1)) if count else None, correction.group(1).strip() if correction else ""
+
+
+def _entities(name: str) -> dict[str, str]:
+    return dict(re.findall(r"(?:^|_)([A-Za-z]+)-([A-Za-z0-9]+)", name))
+
+
+def _metadata(bids: Path, image: Path) -> dict:
+    """Apply BIDS DWI metadata inheritance, from dataset to run."""
+    entities = _entities(image.name)
+    folders = [bids, bids / image.relative_to(bids).parts[0]]
+    if image.parent.parent.name.startswith("ses-"):
+        folders.append(image.parent.parent)
+    folders.append(image.parent)
+    result = {}
+    for folder in folders:
+        for sidecar in sorted(folder.glob("*_dwi.json"), key=lambda p: (len(_entities(p.name)), p.name)):
+            if all(entities.get(key) == value for key, value in _entities(sidecar.name).items()):
+                result.update(json.loads(sidecar.read_text(encoding="utf-8")))
+    return result
+
+
+def sdc_evidence(bids: Path, stem: str) -> tuple[list[str], list[str]]:
+    """Find field maps or reverse-encoded DWI available to this BIDS run."""
+    raw_stem = stem.split("_space-", 1)[0]
+    subject = raw_stem.split("_", 1)[0]
+    session = re.search(r"(?:^|_)(ses-[A-Za-z0-9]+)(?:_|$)", raw_stem)
+    visit = bids / subject / (session.group(1) if session else "")
+    image = visit / "dwi" / (raw_stem + "_dwi.nii.gz")
+    if not image.is_file():
+        image = image.with_suffix("")
+    if not image.is_file():
+        return [], ["raw DWI run was not matched for SDC review"]
+    metadata = _metadata(bids, image)
+    sources, problems = [], []
+    fieldmaps = sorted(set((bids / subject / "fmap").glob("*.json")) |
+                       set((visit / "fmap").glob("*.json")))
+    any_dwi_target = False
+    raw_rel = image.relative_to(bids / subject).as_posix()
+    source_ids = metadata.get("B0FieldSource") or []
+    source_ids = [source_ids] if isinstance(source_ids, str) else source_ids
+    for sidecar in fieldmaps:
+        fmap = json.loads(sidecar.read_text(encoding="utf-8"))
+        targets = fmap.get("IntendedFor") or []
+        targets = [targets] if isinstance(targets, str) else targets
+        for target in targets:
+            relative = target.split("::", 1)[-1].removeprefix("bids:").lstrip("/")
+            if "/dwi/" in "/" + relative:
+                any_dwi_target = True
+            if relative in (raw_rel, subject + "/" + raw_rel):
+                sources.append(f"fieldmap {sidecar.name}")
+            elif "/dwi/" in "/" + relative and not (
+                    (bids / subject / relative).is_file() or (bids / relative).is_file()):
+                problems.append(f"field-map target missing: {sidecar.name} -> {target}")
+        identifiers = fmap.get("B0FieldIdentifier") or []
+        identifiers = [identifiers] if isinstance(identifiers, str) else identifiers
+        if set(source_ids) & set(identifiers):
+            sources.append(f"fieldmap {sidecar.name} (B0FieldIdentifier)")
+    direction = metadata.get("PhaseEncodingDirection", "")
+    for other in sorted((visit / "dwi").glob("*_dwi.nii*")):
+        if other == image:
+            continue
+        opposite = _metadata(bids, other).get("PhaseEncodingDirection", "")
+        if direction and opposite and direction.rstrip("-") == opposite.rstrip("-") and direction != opposite:
+            sources.append(f"reverse phase-encoded DWI {other.name}")
+    if fieldmaps and any_dwi_target and not sources:
+        problems.append("field maps name DWI files but none link to this run")
+    return sorted(set(sources)), problems
+
+
+def run_qc(subject: Path, out: Path, bids: Path | None = None) -> dict:
+    qc_files = sorted(subject.rglob("*_desc-image_qc.tsv"))
+    if not qc_files:
+        raise ValueError(f"no QSIPrep image QC files under {subject}")
+    out.mkdir(parents=True, exist_ok=True)
+    sessions = []
+    report_status, t1_used, sdc_report = native_report(subject)
+    for path in qc_files:
+        stem = path.name.removesuffix("_desc-image_qc.tsv")
+        reference = path.parent / f"{stem}_dwiref.nii.gz"
+        mask = path.parent / f"{stem}_desc-brain_mask.nii.gz"
+        if not reference.is_file() or not mask.is_file():
+            raise ValueError(f"missing DWI reference or mask for {stem}")
+        values = metrics(path)
+        flags = []
+        if report_status != "clear":
+            flags.append(f"native QSIPrep report: {report_status}")
+        if bids is not None and t1_used is not None:
+            session = re.search(r"(?:^|_)ses-([A-Za-z0-9]+)(?:_|$)", stem)
+            anat = bids / subject.name
+            if session:
+                anat /= f"ses-{session.group(1)}"
+            raw_t1 = len(list((anat / "anat").glob("*_T1w.nii*")))
+            if raw_t1 != t1_used:
+                flags.append(f"QSIPrep used {t1_used} T1w image(s); BIDS has {raw_t1}")
+        sdc_sources, sdc_problems = sdc_evidence(bids, stem) if bids is not None else ([], [])
+        flags.extend(sdc_problems)
+        if sdc_report:
+            corrected = sdc_report.lower() not in ("none", "")
+            if sdc_sources and not corrected:
+                flags.append("raw DWI has SDC sources but QSIPrep reported no correction")
+            elif corrected and not sdc_sources:
+                flags.append("QSIPrep reported SDC without a matched raw-data source")
+        if values.get("max_fd", 0) > 3:
+            flags.append("maximum FD above 3 mm")
+        if values.get("mean_fd", 0) > .5:
+            flags.append("mean FD above 0.5 mm")
+        if values.get("t1_dice_distance", 0) > .2:
+            flags.append("DWI/T1 registration needs review: Dice distance above 0.2")
+        elif values.get("t1_dice_distance", 0) > .1:
+            flags.append("DWI/T1 mask Dice distance above 0.1")
+        if values.get("t1_num_bad_slices", 0) > 0:
+            flags.append("signal dropout slices after correction")
+        if values.get("raw_num_bad_slices", 0) > 5:
+            flags.append("more than five raw dropout slices")
+        figure = out / f"{stem}_dwi_mask.svg"
+        t1_masks = sorted((subject / "anat").glob("*_space-ACPC_desc-brain_mask.nii.gz"))
+        t1_mask = t1_masks[0] if len(t1_masks) == 1 else None
+        image_figure(reference, mask, figure, t1_mask)
+        sessions.append({"session": stem, "metrics": values, "review_flags": flags,
+                         "figure": str(figure), "image_qc": str(path),
+                         "sdc_sources": sdc_sources,
+                         "outline": "T1 brain mask" if t1_mask else "DWI brain mask"})
+    manifest = {"subject": subject.name, "report_status": report_status,
+                "t1w_used": t1_used, "sdc_report": sdc_report, "sessions": sessions}
+    (out / f"{subject.name}_auto_qc.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--derivatives", type=Path, required=True)
+    parser.add_argument("--subject", required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--bids", type=Path)
+    args = parser.parse_args()
+    run_qc(args.derivatives / args.subject, args.out, args.bids)
+
+
+if __name__ == "__main__":
+    main()

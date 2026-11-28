@@ -1,0 +1,542 @@
+"""Collect local processing evidence for researcher or coding-agent review."""
+from __future__ import annotations
+
+import csv
+from collections import Counter
+import json
+import math
+from pathlib import Path
+import statistics
+
+from .eeg_output import recording_sources
+from .project import Project
+from .reviews import read_reviews
+
+
+def _fmri_motion(root: Path) -> list[dict]:
+    """Summarize framewise displacement from native fMRIPrep confounds."""
+    summaries = []
+    for path in sorted((root / "derivatives").rglob("*desc-confounds_timeseries.tsv")):
+        with path.open(newline="", encoding="utf-8") as stream:
+            reader = csv.DictReader(stream, delimiter="\t")
+            if not reader.fieldnames or "framewise_displacement" not in reader.fieldnames:
+                summaries.append({"file": str(path), "error": "framewise_displacement column missing"})
+                continue
+            values = []
+            for row in reader:
+                try:
+                    value = float(row["framewise_displacement"])
+                    if math.isfinite(value):
+                        values.append(value)
+                except (TypeError, ValueError):
+                    pass
+        summaries.append({"file": str(path), "frames_with_fd": len(values),
+                          "mean_fd_mm": round(sum(values) / len(values), 5) if values else None,
+                          "frames_above_0_5_mm": sum(value > .5 for value in values)})
+    return summaries
+
+
+def _dwi_native_metrics(root: Path) -> list[dict]:
+    """Expose QSIPrep image QC measures without applying cohort thresholds."""
+    result = []
+    keys = ("mean_fd", "max_fd", "t1_dice_distance", "raw_num_bad_slices",
+            "t1_num_bad_slices", "raw_neighbor_corr", "t1_neighbor_corr",
+            "CNR0_median", "CNR1_median", "raw_num_directions", "raw_max_b")
+    for path in sorted((root / "derivatives").rglob("*desc-image_qc.tsv")):
+        with path.open(newline="", encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        metrics = {key: rows[0].get(key) for key in keys if rows and rows[0].get(key) not in (None, "")}
+        result.append({"file": str(path), "metrics": metrics})
+    return result
+
+
+def _sdc_alignment_reviews(manifests: list[dict]) -> list[dict]:
+    """Flag SDC edge-score outliers relative to this study's native figures."""
+    figures = [{"subject": item.get("subject", ""), **figure}
+               for item in manifests for figure in item.get("sdc_figures", [])]
+    valid = [figure["edge_score"] for figure in figures
+             if isinstance(figure.get("edge_score"), (int, float)) and math.isfinite(figure["edge_score"])]
+    if not valid:
+        return [{**figure, "severity": "CHECK", "reason": figure["error"]}
+                for figure in figures if figure.get("error")]
+    median = statistics.median(valid)
+    spread = statistics.median(abs(value - median) for value in valid) or 1e-12
+    result = []
+    for figure in figures:
+        value = figure.get("edge_score")
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            if figure.get("error"):
+                result.append({**figure, "severity": "CHECK", "reason": figure["error"]})
+            continue
+        ratio = value / median if median > 0 else 1.0
+        z = .6745 * (value - median) / spread
+        severity = None
+        if len(valid) >= 20:
+            severe = (z < -6 and ratio < .65) or (z < -3 and ratio < .55)
+            if severe:
+                severity = "FAIL" if median >= .2 else "CHECK"
+            elif z < -4 and ratio < .75:
+                severity = "CHECK"
+        elif len(valid) > 1 and value < .6 * median:
+            severity = "CHECK"
+        if severity:
+            result.append({**figure, "severity": severity, "study_median": round(median, 4),
+                           "robust_z": round(z, 2), "reason": "SDC coregistration edge score is low relative to this study"})
+    return result
+
+
+def _fmri_numeric_outliers(manifests: list[dict]) -> list[dict]:
+    """Rank unusually low BOLD/T1w alignment and T1w intensity for image review."""
+    runs = [run for manifest in manifests for run in manifest.get("runs", [])]
+    result = []
+    for metric, label, limit in (("bold_t1_edge_correlation", "BOLD/T1w edge correlation", -3.0),
+                                 ("t1_median_over_p999", "T1w median/upper intensity", -3.5)):
+        by_id = {}
+        for run in runs:
+            value = run.get(metric)
+            if not isinstance(value, (int, float)) or not math.isfinite(value):
+                continue
+            run_id = run.get("run", "")
+            identity = run_id if metric == "bold_t1_edge_correlation" else run_id.split("_task-", 1)[0]
+            by_id.setdefault(identity, (value, run_id))
+        if len(by_id) < 10:
+            continue
+        values = [item[0] for item in by_id.values()]
+        median = statistics.median(values)
+        if median <= 0:
+            continue
+        mad = statistics.median(abs(value - median) for value in values)
+        for value, run_id in by_id.values():
+            z = .6745 * (value - median) / mad if mad else float("-inf") if value < median else 0.0
+            if z < limit and value < .8 * median:
+                result.append({"run": run_id, "metric": metric, "value": value,
+                               "study_median": round(median, 4), "robust_z": round(z, 2) if math.isfinite(z) else None,
+                               "severity": "CHECK", "reason": f"low {label} relative to this study"})
+    return result
+
+
+def _wmh_group_reviews(summaries: list[dict]) -> list[dict]:
+    """Apply reusable PL WMH volume and atlas coverage review triggers."""
+    reviews = []
+    volumes = [(item, float(item["lesion_volume_mm3"])) for item in summaries
+               if isinstance(item.get("lesion_volume_mm3"), (int, float)) and
+               math.isfinite(item["lesion_volume_mm3"])]
+    mean = statistics.mean(value for _, value in volumes) if volumes else 0.0
+    spread = statistics.stdev(value for _, value in volumes) if len(volumes) >= 3 else 0.0
+    for item in summaries:
+        flags = []
+        if item.get("error"):
+            reviews.append({"file": item["file"], "severity": "FAIL",
+                            "flags": [f"WMH QC metrics unreadable: {item['error']}"]})
+            continue
+        if item.get("empty_mask"):
+            flags.append("empty WMH mask; inspect FLAIR and the segmentation")
+        if isinstance(item.get("lesion_volume_ml"), (int, float)) and item["lesion_volume_ml"] > 200:
+            flags.append("WMH volume exceeds 200 ml; inspect the segmentation")
+        for atlas, coverage in item.get("regional_coverage", {}).items():
+            total = item.get("lesion_voxels") or 0
+            uncovered = coverage.get("lesion_voxels_uncovered") or 0
+            if total and uncovered / total > .05:
+                flags.append(f"more than 5% of WMH is outside atlas {atlas}")
+        if spread and isinstance(item.get("lesion_volume_mm3"), (int, float)):
+            z = (item["lesion_volume_mm3"] - mean) / spread
+            if abs(z) > 3:
+                flags.append(f"WMH volume outlier within this study (z {z:+.2f})")
+        if flags:
+            reviews.append({"file": item["file"], "severity": "CHECK", "flags": flags})
+    return reviews
+
+
+def _flair_registration_outliers(records: list[dict]) -> list[str]:
+    """Apply PL's within-study robust checks to available registration metrics."""
+    messages = []
+    for key, direction in (("t1_mni_brain_dice", -1),
+                           ("t1_mni_jacobian_extreme_percent", 1)):
+        values = [(item, float(item["metrics"][key])) for item in records
+                  if isinstance(item.get("metrics", {}).get(key), (int, float)) and
+                  math.isfinite(item["metrics"][key])]
+        if len(values) < 10:
+            continue
+        median = statistics.median(value for _, value in values)
+        mad = statistics.median(abs(value - median) for _, value in values)
+        if not mad:
+            continue
+        for item, value in values:
+            z = .67448975 * (value - median) / mad
+            if direction * z > 3.5:
+                messages.append(f"FLAIR {item['file']}: {key} is a study outlier (robust z {z:+.2f})")
+    return messages
+
+
+def _posterior_alpha(folder: Path) -> float | None:
+    features = folder / "channel_power_features.csv"
+    if not features.is_file():
+        return None
+    with features.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    posterior = {"o1", "oz", "o2"}
+    selected = [row for row in rows if row.get("channel", "").lower() in posterior]
+    if not selected and sum(row.get("channel", "").startswith("E") for row in rows) >= 100:
+        selected = [row for row in rows if row.get("channel") in {"E70", "E75", "E83"}]
+    values = []
+    for row in selected:
+        try:
+            value = float(row["alpha_power"])
+            if math.isfinite(value):
+                values.append(value)
+        except (KeyError, TypeError, ValueError):
+            pass
+    return statistics.mean(values) if values else None
+
+
+def _eeg_quality(folders: list[Path]) -> list[dict]:
+    """Portable equivalents of PL's per-condition EEG review rules."""
+    rows = []
+    pairs: dict[Path, dict[str, float]] = {}
+    for folder in folders:
+        summary_file = folder / "recording_summary.json"
+        try:
+            summary = json.loads(summary_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            summary = {"status": "missing"}
+        artifact = summary.get("artifact_qc") or {}
+        channel_count = summary.get("n_channels_input") or summary.get("n_channels") or 0
+        n_components = artifact.get("n_components") or 0
+        bad_ratio = len(artifact.get("bad_channels") or []) / channel_count if channel_count else None
+        ic_ratio = len(artifact.get("excluded_components") or []) / n_components if n_components else None
+        source = summary.get("source") or {}
+        retained = (source.get("n_epochs") or 0) * 2
+        duration = summary.get("duration_sec") or 0
+        flags = []
+        if bad_ratio is not None and bad_ratio > .2:
+            flags.append("bad_channels")
+        if ic_ratio is not None and ic_ratio > .6:
+            flags.append("ics_removed")
+        if source and duration and retained / duration < .75:
+            flags.append("short_retained")
+        if artifact.get("bad_channel_method") == "amplitude fallback":
+            flags.append("prep_fallback")
+        if artifact.get("iclabel_warning"):
+            flags.append("iclabel_warning")
+        if duration and duration < 60:
+            flags.append("short_recording")
+        if any(value > 0 for value in source.get("undefined_envelope_edges", {}).values()):
+            flags.append("undefined_source_edges")
+        alpha = _posterior_alpha(folder) if summary.get("status") == "success" else None
+        if alpha is not None:
+            pairs.setdefault(folder.parent, {})[folder.name] = alpha
+        rows.append({"file": str(summary_file), "recording": str(folder.parent),
+                     "condition": folder.name, "status": summary.get("status", "missing"),
+                     "bad_channel_ratio": bad_ratio, "ic_removed_ratio": ic_ratio,
+                     "retained_ratio": retained / duration if source and duration else None,
+                     "posterior_alpha": alpha, "roi_log10_sd": source.get("roi_log10_sd"),
+                     "flags": flags})
+    for row in rows:
+        pair = pairs.get(Path(row["recording"]), {})
+        if "EO" in pair and "EC" in pair and pair["EO"] > 0:
+            row["ec_eo_alpha_ratio"] = pair["EC"] / pair["EO"]
+            if row["ec_eo_alpha_ratio"] <= 1 and row["condition"] in ("EO", "EC"):
+                row["flags"].append("alpha_ec_lt_eo")
+    valid = [float(row["roi_log10_sd"]) for row in rows
+             if row["status"] == "success" and row["roi_log10_sd"] is not None]
+    if len(valid) >= 10:
+        median = statistics.median(valid)
+        mad = statistics.median(abs(value - median) for value in valid) or 1e-12
+        for row in rows:
+            value = row["roi_log10_sd"]
+            if value is not None and abs(.6745 * (value - median) / mad) > 3.5:
+                row["flags"].append("source_scale_outlier")
+    for row in rows:
+        row["severity"] = "FAIL" if row["status"] != "success" else "CHECK" if row["flags"] else "PASS"
+    return rows
+
+
+def _review_flag_counts(route: dict) -> dict[str, int]:
+    """Count repeated automatic QC reasons before selecting images to inspect."""
+    counts: Counter[str] = Counter()
+    def visit(value) -> None:
+        if isinstance(value, dict):
+            flags = value.get("review_flags")
+            if isinstance(flags, list):
+                counts.update(str(flag) for flag in flags if flag)
+            for key, child in value.items():
+                if key != "review_flags":
+                    visit(child)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child)
+    for key in ("automatic_qc", "anatomical_qc", "regional_qc", "mrtrix_tracking_qc"):
+        visit(route.get(key, []))
+    for key in ("eeg_quality", "wmh_group_qc"):
+        for item in route.get(key, []):
+            counts.update(str(flag) for flag in item.get("flags", []) if flag)
+    return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
+
+
+def collect_qc(project: Project) -> dict:
+    """Summarize existing records; never turn completion into a quality verdict."""
+    routes = []
+    review_events = read_reviews(project)
+    for modality in project.modalities:
+        root = project.output / modality
+        records = []
+        for path in sorted((root / "qc").glob("*.json")):
+            if path.name == "structural_features.json":
+                continue
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    raise ValueError("expected a run record object")
+                records.append({"file": str(path), "participant": data.get("participant", ""),
+                                "status": data.get("status", "unknown"),
+                                "log": data.get("log", ""),
+                                "crash_files": data.get("crash_files", [])})
+            except (OSError, ValueError) as exc:
+                records.append({"file": str(path), "status": "unreadable", "error": str(exc)})
+        reports = sorted((root / "derivatives").glob("*.html"))
+        route = {"modality": modality, "run_records": records,
+                 "native_html_reports": len(reports),
+                 "native_report_files": [str(path) for path in reports],
+                 "derivatives": str(root / "derivatives") if (root / "derivatives").is_dir() else ""}
+        products = root / "products.csv"
+        if products.is_file():
+            with products.open(newline="", encoding="utf-8") as stream:
+                indexed = list(csv.DictReader(stream))
+            route["products_index"] = str(products)
+            route["products_by_kind"] = {kind: sum(row["kind"] == kind for row in indexed)
+                                         for kind in ("report", "image", "numeric", "qc_figure", "other")}
+        structural = root / "qc" / "structural_features.json"
+        if structural.is_file():
+            route["structural_features"] = str(structural)
+            route["structural_feature_tables"] = len(json.loads(structural.read_text(encoding="utf-8")))
+        if modality == "smri":
+            route["mni_atlas_tables"] = len(list((root / "features" / "mni").rglob("atlas-*_roi_volumes.csv")))
+            route["mni_feature_manifests"] = len(list((root / "features" / "mni").glob("sub-*_mni_features.json")))
+            route["surface_atlas_tables"] = len(list((root / "features").glob("sub-*_Schaefer2018_*Parcels_7Networks_order.csv")))
+            anatomy = []
+            for path in sorted((root / "qc" / "auto").rglob("*_anatomical_qc.json")):
+                try:
+                    anatomy.append({"file": str(path), **json.loads(path.read_text(encoding="utf-8"))})
+                except (OSError, ValueError) as exc:
+                    anatomy.append({"file": str(path), "error": str(exc)})
+            route["anatomical_qc"] = anatomy
+        if modality == "fmri":
+            route["motion_summaries"] = _fmri_motion(root)
+            auto = []
+            for path in sorted((root / "qc" / "auto").rglob("*_auto_qc.json")):
+                try:
+                    auto.append({"file": str(path), **json.loads(path.read_text(encoding="utf-8"))})
+                except (OSError, ValueError) as exc:
+                    auto.append({"file": str(path), "error": str(exc)})
+            route["automatic_qc"] = auto
+            route["sdc_alignment_qc"] = _sdc_alignment_reviews(auto)
+            route["numeric_outlier_qc"] = _fmri_numeric_outliers(auto)
+            fc_records = [record for record in records if record["file"].endswith("_fmri_fc.json")]
+            route["functional_connectivity"] = {
+                "matrix_files": len(list((root / "connectivity").rglob("*_fc_*.csv"))),
+                "qc_records": len(fc_records),
+                "records": [record["file"] for record in fc_records],
+            }
+        if modality == "dwi":
+            route["native_image_qc"] = _dwi_native_metrics(root)
+            tracking = []
+            for path in sorted((root / "qc").glob("*_mrtrix_tracking.json")):
+                try:
+                    tracking.append({"file": str(path), **json.loads(path.read_text(encoding="utf-8"))})
+                except (OSError, ValueError) as exc:
+                    tracking.append({"file": str(path), "error": str(exc)})
+            route["mrtrix_tracking_qc"] = tracking
+            auto = []
+            for path in sorted((root / "qc" / "auto").rglob("*_auto_qc.json")):
+                try:
+                    auto.append({"file": str(path), **json.loads(path.read_text(encoding="utf-8"))})
+                except (OSError, ValueError) as exc:
+                    auto.append({"file": str(path), "error": str(exc)})
+            route["automatic_qc"] = auto
+            matrix_records = [record for record in records if "_sc.json" in record["file"]]
+            route["structural_matrices"] = len(list((root / "connectivity").rglob("*_sc.csv"))) + len(
+                list((root / "connectivity").rglob("*_sc.mat")))
+            route["structural_matrix_qc_records"] = len(matrix_records)
+        if modality == "flair":
+            summaries = []
+            for path in sorted((root / "derivatives").glob("*/qc_metrics.json")):
+                try:
+                    summaries.append({"file": str(path), **json.loads(path.read_text(encoding="utf-8"))})
+                except (OSError, ValueError) as exc:
+                    summaries.append({"file": str(path), "error": str(exc)})
+            route["wmh_summaries"] = summaries
+            route["wmh_visual_qc_figures"] = len(list((root / "derivatives").rglob("wmh_overlay.svg")))
+            route["wmh_group_qc"] = _wmh_group_reviews(route["wmh_summaries"])
+            regional = []
+            for path in sorted((root / "derivatives").glob("*/qc/qc_metrics.json")):
+                try:
+                    regional.append({"file": str(path), **json.loads(path.read_text(encoding="utf-8"))})
+                except (OSError, ValueError) as exc:
+                    regional.append({"file": str(path), "error": str(exc)})
+            route["regional_qc"] = regional
+        if modality == "eeg":
+            manifest = root / "processing_manifest.json"
+            if manifest.is_file():
+                try:
+                    route["eeg_results"] = json.loads(manifest.read_text(encoding="utf-8")).get("results", {})
+                    route["manifest"] = str(manifest)
+                except (OSError, ValueError) as exc:
+                    route["manifest_error"] = str(exc)
+            index = root / "index.csv"
+            if index.is_file():
+                with index.open(newline="", encoding="utf-8") as stream:
+                    rows = list(csv.DictReader(stream))
+                flagged = []
+                for row in rows:
+                    try:
+                        channels = json.loads(row.get("amplitude_qc_channels") or "[]")
+                    except ValueError:
+                        channels = []
+                    if channels or row.get("status") != "success":
+                        flagged.append({"subject": row.get("subject", ""),
+                                        "recording": row.get("recording", ""),
+                                        "status": row.get("status", ""), "amplitude_qc_channels": channels})
+                route["eeg_flagged_recordings"] = flagged
+                route["eeg_index"] = str(index)
+            current_recordings = recording_sources(root)
+            route["eeg_quality"] = _eeg_quality(current_recordings)
+            artifacts = []
+            for artifact_path in (folder / "artifact_qc.json" for folder in current_recordings
+                                  if (folder / "artifact_qc.json").is_file()):
+                try:
+                    artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+                    artifacts.append({"file": str(artifact_path),
+                                      "bad_channels": artifact.get("bad_channels", []),
+                                      "excluded_components": artifact.get("excluded_components", []),
+                                      "iclabel_warning": artifact.get("iclabel_warning")})
+                except (OSError, ValueError) as exc:
+                    artifacts.append({"file": str(artifact_path), "error": str(exc)})
+            route["eeg_artifact_qc"] = artifacts
+            route["eeg_source_feature_files"] = sum((folder / "source_power_roi_features.csv").is_file()
+                                                   for folder in current_recordings)
+            route["eeg_visual_qc_figures"] = sum(len(list((folder / "qc_figures").glob("*.png")))
+                                                 for folder in current_recordings)
+            route["eeg_source_review"] = []
+            for folder in current_recordings:
+                summary = folder / "recording_summary.json"
+                if summary.is_file():
+                    try:
+                        source = json.loads(summary.read_text(encoding="utf-8")).get("source") or {}
+                        missing = source.get("undefined_envelope_edges", {})
+                        if any(count > 0 for count in missing.values()):
+                            route["eeg_source_review"].append({"file": str(summary), "undefined_edges": missing})
+                    except (OSError, ValueError) as exc:
+                        route["eeg_source_review"].append({"file": str(summary), "error": str(exc)})
+        review_items = [f"run record needs review: {record['file']} ({record['status']})"
+                        for record in records if record["status"] not in ("complete", "success")]
+        if modality == "smri" and records and route.get("structural_feature_tables", 0) == 0:
+            review_items.append("no FreeSurfer feature tables were indexed")
+        if modality == "smri" and records and not route["mni_atlas_tables"]:
+            review_items.append("no MNI2009c atlas volume tables were indexed")
+        if modality == "smri":
+            for item in route["anatomical_qc"]:
+                if item.get("error"):
+                    review_items.append(f"sMRI automatic QC unreadable: {item['file']}")
+                for visit in item.get("visits", []):
+                    if visit.get("review_flags"):
+                        review_items.append(f"sMRI {visit.get('session', '')}: {', '.join(visit['review_flags'])}")
+            if records and not route["anatomical_qc"]:
+                review_items.append("no visit-level sMRI automatic QC was indexed")
+        if modality == "fmri":
+            review_items.extend(f"motion/confounds check: {item['file']} ({item['error']})"
+                                for item in route["motion_summaries"] if item.get("error"))
+            for item in route["automatic_qc"]:
+                if item.get("error"):
+                    review_items.append(f"fMRI automatic QC unreadable: {item['file']}")
+                for run in item.get("runs", []):
+                    reasons = list(run.get("review_flags") or [])
+                    if run.get("mean_fd_mm") is None or run.get("tsnr_median") is None:
+                        reasons.append("missing FD or tSNR")
+                    if run.get("percent_above_0_5_mm") is not None and run["percent_above_0_5_mm"] > 20:
+                        reasons.append("over 20% of frames above FD 0.5 mm")
+                    if (run.get("bold_t1_mask_dice") is not None and run["bold_t1_mask_dice"] < .7
+                            and not run.get("oversized_bold_mask")):
+                        reasons.append("BOLD/T1 mask Dice below 0.7")
+                    if reasons:
+                        review_items.append(f"fMRI run {run.get('run', '')}: {', '.join(dict.fromkeys(reasons))}")
+            if records and not route["automatic_qc"]:
+                review_items.append("no run-level fMRI automatic QC was indexed")
+            review_items.extend(f"fMRI SDC {item['severity']}: {item.get('subject', '')} "
+                                f"{item.get('figure_id', '')}: {item['reason']}"
+                                for item in route["sdc_alignment_qc"])
+            review_items.extend(f"fMRI numeric {item['severity']}: {item['run']}: {item['reason']} "
+                                f"({item['value']:.3f}; study median {item['study_median']:.3f})"
+                                for item in route["numeric_outlier_qc"])
+            if getattr(project, "fmri_atlas_dir", None) and records and not route["functional_connectivity"]["matrix_files"]:
+                review_items.append("configured fMRI atlas route has no FC matrices")
+        if modality == "dwi" and getattr(project, "dwi_connectomes", ()) and records and not route["structural_matrices"]:
+            review_items.append("configured DWI atlas route has no SC matrices")
+        if modality == "dwi":
+            for item in route["mrtrix_tracking_qc"]:
+                if item.get("error"):
+                    review_items.append(f"MRtrix tracking QC unreadable: {item['file']}")
+                elif item.get("review_flags"):
+                    review_items.append(f"MRtrix {item.get('participant', '')}: " +
+                                        ", ".join(item["review_flags"]))
+            for item in route["automatic_qc"]:
+                if item.get("error"):
+                    review_items.append(f"DWI automatic QC unreadable: {item['file']}")
+                for session in item.get("sessions", []):
+                    if session.get("review_flags"):
+                        review_items.append(f"DWI {session.get('session', '')}: {', '.join(session['review_flags'])}")
+            if records and not route["automatic_qc"]:
+                review_items.append("no session-level DWI automatic QC was indexed")
+        if modality == "flair" and records and not route["wmh_summaries"]:
+            review_items.append("no WMH metrics were indexed")
+        if modality == "flair":
+            review_items.extend(f"WMH {item['severity']}: {item['file']}: {', '.join(item['flags'])}"
+                                for item in route["wmh_group_qc"])
+            for item in route["regional_qc"]:
+                if item.get("error"):
+                    review_items.append(f"FLAIR regional QC unreadable: {item['file']}")
+                for key, value in item.get("checks", {}).items():
+                    if "FAIL" in str(value) or ("WARN" in str(value) and key != "bianca_excluded_fraction"):
+                        review_items.append(f"FLAIR {item['file']}: {key}: {value}")
+            review_items.extend(_flair_registration_outliers(route["regional_qc"]))
+        if modality == "eeg":
+            review_items.extend(f"EEG {item['severity']}: {item['file']} ({', '.join(item['flags']) or item['status']})"
+                                for item in route.get("eeg_quality", []) if item["severity"] != "PASS")
+            review_items.extend(f"EEG recording needs review: {item['subject']} {item['recording']}"
+                                for item in route.get("eeg_flagged_recordings", []))
+            review_items.extend(f"EEG artifact QC needs review: {item['file']}"
+                                for item in route.get("eeg_artifact_qc", [])
+                                if item.get("error") or item.get("iclabel_warning") or item.get("bad_channels"))
+            review_items.extend(f"EEG source connectivity has undefined edges: {item['file']}"
+                                for item in route.get("eeg_source_review", []))
+            if getattr(project, "eeg_source", False) and route.get("eeg_results", {}).get("success") and not route["eeg_source_feature_files"]:
+                review_items.append("configured EEG source route has no ROI feature files")
+        route["review_flag_counts"] = _review_flag_counts(route)
+        route["review_items"] = review_items
+        route["attention"] = (f"{len(review_items)} item(s) need review" if review_items else
+                              "Review native reports and derivatives" if records or route.get("eeg_results") else
+                              "No local run records found")
+        route["review_history"] = [event for event in review_events
+                                   if event.get("modality") in (modality, "multiple")]
+        decisions = [event for event in route["review_history"] if event.get("kind") == "human_decision"]
+        route["latest_decisions"] = {event["target"]: event["decision"] for event in decisions}
+        routes.append(route)
+    review_path = project.output / "qc_reviews.json"
+    return {"project": project.name, "output": str(project.output),
+            "note": "Evidence index only; a researcher decides whether each derivative is usable.",
+            "qc_reviews_file": str(review_path) if review_path.is_file() else None,
+            "routes": routes}
+
+
+def write_qc(project: Project) -> tuple[Path, dict]:
+    from .organize import organize_route, organize_smri
+    for modality in project.modalities:
+        root = project.output / modality
+        if root.is_dir():
+            (organize_smri if modality == "smri" else organize_route)(root)
+    summary = collect_qc(project)
+    path = project.output / "qc_summary.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".json.part")
+    temporary.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+    return path, summary

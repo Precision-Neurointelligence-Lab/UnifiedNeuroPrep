@@ -1,0 +1,269 @@
+roi_id	roi_name	n_vertices	kept	reason
+1	Shen268_1	62	True	
+2	Shen268_2	61	True	
+3	Shen268_3	81	True	
+4	Shen268_4	47	True	
+5	Shen268_5	103	True	
+6	Shen268_6	64	True	
+7	Shen268_7	72	True	
+8	Shen268_8	73	True	
+9	Shen268_9	137	True	
+10	Shen268_10	108	True	
+11	Shen268_11	104	True	
+12	Shen268_12	134	True	
+13	Shen268_13	108	True	
+14	Shen268_14	103	True	
+15	Shen268_15	128	True	
+16	Shen268_16	86	True	
+17	Shen268_17	78	True	
+18	Shen268_18	52	True	
+19	Shen268_19	98	True	
+20	Shen268_20	120	True	
+21	Shen268_21	112	True	
+22	Shen268_22	91	True	
+23	Shen268_23	198	True	
+24	Shen268_24	111	True	
+25	Shen268_25	85	True	
+26	Shen268_26	115	True	
+27	Shen268_27	103	True	
+28	Shen268_28	95	True	
+29	Shen268_29	123	True	
+30	Shen268_30	101	True	
+31	Shen268_31	52	True	
+32	Shen268_32	96	True	
+33	Shen268_33	221	True	
+34	Shen268_34	65	True	
+35	Shen268_35	97	True	
+36	Shen268_36	75	True	
+37	Shen268_37	98	True	
+38	Shen268_38	146	True	
+39	Shen268_39	246	True	
+40	Shen268_40	107	True	
+41	Shen268_41	108	True	
+42	Shen268_42	91	True	
+43	Shen268_43	300	True	
+44	Shen268_44	145	True	
+45	Shen268_45	223	True	
+46	Shen268_46	150	True	
+47	Shen268_47	212	True	
+48	Shen268_48	125	True	
+49	Shen268_49	93	True	
+50	Shen268_50	122	True	
+51	Shen268_51	24	True	
+52	Shen268_52	29	True	
+53	Shen268_53	83	True	
+54	Shen268_54	92	True	
+55	Shen268_55	71	True	
+56	Shen268_56	46	True	
+57	Shen268_57	35	True	
+58	Shen268_58	44	True	
+59	Shen268_59	58	True	
+60	Shen268_60	28	True	
+61	Shen268_61	137	True	
+62	Shen268_62	126	True	
+63	Shen268_63	111	True	
+64	Shen268_64	106	True	
+65	Shen268_65	152	True	
+66	Shen268_66	50	True	
+67	Shen268_67	52	True	
+68	Shen268_68	87	True	
+69	Shen268_69	83	True	
+70	Shen268_70	78	True	
+71	Shen268_71	65	True	
+72	Shen268_72	75	True	
+73	Shen268_73	110	True	
+74	Shen268_74	112	True	
+75	Shen268_75	87	True	
+76	Shen268_76	76	True	
+77	Shen268_77	67	True	
+78	Shen268_78	93	True	
+79	Shen268_79	49	True	
+80	Shen268_80	102	True	
+81	Shen268_81	58	True	
+82	Shen268_82	102	True	
+83	Shen268_83	99	True	
+84	Shen268_84	88	True	
+85	Shen268_85	116	True	
+86	Shen268_86	103	True	
+87	Shen268_87	31	True	
+88	Shen268_88	65	True	
+89	Shen268_89	105	True	
+90	Shen268_90	134	True	
+91	Shen268_91	143	True	
+92	Shen268_92	93	True	
+93	Shen268_93	73	True	
+94	Shen268_94	72	True	
+95	Shen268_95	130	True	
+96	Shen268_96	59	True	
+97	Shen268_97	53	True	
+98	Shen268_98	123	True	
+99	Shen268_99	83	True	
+100	Shen268_100	0	False	fewer than 3 cortical source vertices
+101	Shen268_101	0	False	fewer than 3 cortical source vertices
+102	Shen268_102	0	False	fewer than 3 cortical source vertices
+103	Shen268_103	0	False	fewer than 3 cortical source vertices
+104	Shen268_104	0	False	fewer than 3 cortical source vertices
+105	Shen268_105	0	False	fewer than 3 cortical source vertices
+106	Shen268_106	0	False	fewer than 3 cortical source vertices
+107	Shen268_107	0	False	fewer than 3 cortical source vertices
+108	Shen268_108	0	False	fewer than 3 cortical source vertices
+109	Shen268_109	0	False	fewer than 3 cortical source vertices
+110	Shen268_110	0	False	fewer than 3 cortical source vertices
+111	Shen268_111	0	False	fewer than 3 cortical source vertices
+112	Shen268_112	0	False	fewer than 3 cortical source vertices
+113	Shen268_113	0	False	fewer than 3 cortical source vertices
+114	Shen268_114	0	False	fewer than 3 cortical source vertices
+115	Shen268_115	0	False	fewer than 3 cortical source vertices
+116	Shen268_116	0	False	fewer than 3 cortical source vertices
+117	Shen268_117	0	False	fewer than 3 cortical source vertices
+118	Shen268_118	0	False	fewer than 3 cortical source vertices
+119	Shen268_119	2	False	fewer than 3 cortical source vertices
+120	Shen268_120	0	False	fewer than 3 cortical source vertices
+121	Shen268_121	11	True	
+122	Shen268_122	17	True	
+123	Shen268_123	24	True	
+124	Shen268_124	0	False	fewer than 3 cortical source vertices
+125	Shen268_125	81	True	
+126	Shen268_126	76	True	
+127	Shen268_127	63	True	
+128	Shen268_128	83	True	
+129	Shen268_129	0	False	fewer than 3 cortical source vertices
+130	Shen268_130	0	False	fewer than 3 cortical source vertices
+131	Shen268_131	0	False	fewer than 3 cortical source vertices
+132	Shen268_132	26	True	
+133	Shen268_133	0	False	fewer than 3 cortical source vertices
+134	Shen268_134	58	True	
+135	Shen268_135	48	True	
+136	Shen268_136	19	True	
+137	Shen268_137	78	True	
+138	Shen268_138	65	True	
+139	Shen268_139	61	True	
+140	Shen268_140	88	True	
+141	Shen268_141	70	True	
+142	Shen268_142	61	True	
+143	Shen268_143	60	True	
+144	Shen268_144	87	True	
+145	Shen268_145	77	True	
+146	Shen268_146	141	True	
+147	Shen268_147	119	True	
+148	Shen268_148	124	True	
+149	Shen268_149	88	True	
+150	Shen268_150	87	True	
+151	Shen268_151	88	True	
+152	Shen268_152	63	True	
+153	Shen268_153	72	True	
+154	Shen268_154	78	True	
+155	Shen268_155	127	True	
+156	Shen268_156	82	True	
+157	Shen268_157	148	True	
+158	Shen268_158	151	True	
+159	Shen268_159	129	True	
+160	Shen268_160	61	True	
+161	Shen268_161	108	True	
+162	Shen268_162	141	True	
+163	Shen268_163	139	True	
+164	Shen268_164	131	True	
+165	Shen268_165	113	True	
+166	Shen268_166	81	True	
+167	Shen268_167	154	True	
+168	Shen268_168	111	True	
+169	Shen268_169	60	True	
+170	Shen268_170	103	True	
+171	Shen268_171	155	True	
+172	Shen268_172	136	True	
+173	Shen268_173	107	True	
+174	Shen268_174	197	True	
+175	Shen268_175	195	True	
+176	Shen268_176	125	True	
+177	Shen268_177	240	True	
+178	Shen268_178	157	True	
+179	Shen268_179	175	True	
+180	Shen268_180	171	True	
+181	Shen268_181	128	True	
+182	Shen268_182	158	True	
+183	Shen268_183	160	True	
+184	Shen268_184	223	True	
+185	Shen268_185	30	True	
+186	Shen268_186	26	True	
+187	Shen268_187	24	True	
+188	Shen268_188	89	True	
+189	Shen268_189	17	True	
+190	Shen268_190	54	True	
+191	Shen268_191	155	True	
+192	Shen268_192	150	True	
+193	Shen268_193	79	True	
+194	Shen268_194	32	True	
+195	Shen268_195	65	True	
+196	Shen268_196	48	True	
+197	Shen268_197	115	True	
+198	Shen268_198	53	True	
+199	Shen268_199	65	True	
+200	Shen268_200	65	True	
+201	Shen268_201	61	True	
+202	Shen268_202	24	True	
+203	Shen268_203	144	True	
+204	Shen268_204	91	True	
+205	Shen268_205	116	True	
+206	Shen268_206	52	True	
+207	Shen268_207	88	True	
+208	Shen268_208	126	True	
+209	Shen268_209	136	True	
+210	Shen268_210	71	True	
+211	Shen268_211	65	True	
+212	Shen268_212	99	True	
+213	Shen268_213	77	True	
+214	Shen268_214	63	True	
+215	Shen268_215	119	True	
+216	Shen268_216	76	True	
+217	Shen268_217	0	False	fewer than 3 cortical source vertices
+218	Shen268_218	123	True	
+219	Shen268_219	106	True	
+220	Shen268_220	45	True	
+221	Shen268_221	108	True	
+222	Shen268_222	110	True	
+223	Shen268_223	88	True	
+224	Shen268_224	39	True	
+225	Shen268_225	115	True	
+226	Shen268_226	128	True	
+227	Shen268_227	67	True	
+228	Shen268_228	103	True	
+229	Shen268_229	46	True	
+230	Shen268_230	68	True	
+231	Shen268_231	97	True	
+232	Shen268_232	100	True	
+233	Shen268_233	85	True	
+234	Shen268_234	50	True	
+235	Shen268_235	45	True	
+236	Shen268_236	0	False	fewer than 3 cortical source vertices
+237	Shen268_237	0	False	fewer than 3 cortical source vertices
+238	Shen268_238	0	False	fewer than 3 cortical source vertices
+239	Shen268_239	0	False	fewer than 3 cortical source vertices
+240	Shen268_240	0	False	fewer than 3 cortical source vertices
+241	Shen268_241	0	False	fewer than 3 cortical source vertices
+242	Shen268_242	0	False	fewer than 3 cortical source vertices
+243	Shen268_243	0	False	fewer than 3 cortical source vertices
+244	Shen268_244	0	False	fewer than 3 cortical source vertices
+245	Shen268_245	0	False	fewer than 3 cortical source vertices
+246	Shen268_246	0	False	fewer than 3 cortical source vertices
+247	Shen268_247	0	False	fewer than 3 cortical source vertices
+248	Shen268_248	0	False	fewer than 3 cortical source vertices
+249	Shen268_249	0	False	fewer than 3 cortical source vertices
+250	Shen268_250	0	False	fewer than 3 cortical source vertices
+251	Shen268_251	0	False	fewer than 3 cortical source vertices
+252	Shen268_252	0	False	fewer than 3 cortical source vertices
+253	Shen268_253	0	False	fewer than 3 cortical source vertices
+254	Shen268_254	0	False	fewer than 3 cortical source vertices
+255	Shen268_255	0	False	fewer than 3 cortical source vertices
+256	Shen268_256	0	False	fewer than 3 cortical source vertices
+257	Shen268_257	27	True	
+258	Shen268_258	0	False	fewer than 3 cortical source vertices
+259	Shen268_259	96	True	
+260	Shen268_260	4	True	
+261	Shen268_261	0	False	fewer than 3 cortical source vertices
+262	Shen268_262	59	True	
+263	Shen268_263	118	True	
+264	Shen268_264	29	True	
+265	Shen268_265	37	True	
+266	Shen268_266	0	False	fewer than 3 cortical source vertices
+267	Shen268_267	0	False	fewer than 3 cortical source vertices
+268	Shen268_268	0	False	fewer than 3 cortical source vertices

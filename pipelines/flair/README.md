@@ -1,0 +1,7 @@
+# FLAIR and white-matter hyperintensity route
+
+With BIDS T1w and FLAIR images, the local route runs LST-AI on CPU. For each visit it keeps the native-FLAIR binary WMH mask, probability image, total volume table, QC metrics, and a three-plane overlay. If you provide atlases already registered to that FLAIR grid, `atlas_dir` adds per-region volumes and reports uncovered lesion voxels.
+
+The optional regional route preserves the PL method for periventricular and deep WMH, BIANCA-mask sensitivity, FreeSurfer wmparc, JHU, MNI lobar, and bullseye measures. Enable it with `regional = true` under `[flair]` and set `[images].flair_regional` to a Docker image tag or Apptainer SIF containing **FSL, FreeSurfer, Python, nibabel, scipy, numpy and Pillow**. Supply `[tools].fs_license`. The plan checks these settings before running; the image itself must provide the listed programs and FSL atlas data. A completed sMRI route lets FLAIR reuse that visit's FreeSurfer result; otherwise the regional route runs `recon-all` locally. These operations can require substantially more time and storage than lesion segmentation.
+
+The regional stage writes registration images, volume tables and a per-visit QC JSON under `<output>/flair/derivatives/<visit>/`. The local package includes these files and their QC figures. Review the native report, alignment images and flagged results before using any regional value. Nothing is uploaded.

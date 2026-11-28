@@ -1,0 +1,9 @@
+# Structural MRI
+
+`unifiedneuroprep` treats structural MRI as its own route. It builds a T1w-only BIDS view and calls fMRIPrep with `--anat-only`, including FreeSurfer, under `<output>/smri/`. This works for a T1w-only study without functional scans.
+
+After processing, the route reads FreeSurfer `stats/` and writes per-subject, per-atlas numeric tables under `<output>/smri/features/`. It maps the included Schaefer 100/200/300/400 fsaverage annotations onto each subject's cortical surface, runs FreeSurfer anatomical statistics, and adds their feature tables. It exports each validated FreeSurfer `brain.mgz` to native-space NIfTI under `<output>/smri/features/images/`. fMRIPrep also produces an MNI152NLin6Asym T1w image and native-to-template transform. Using that transform and the GM probability image, the route writes Jacobian-weighted total and GM volumes for the 13 original bundled atlases under `<output>/smri/features/mni/`, together with the transformed GM and Jacobian maps used to compute them. Native FreeSurfer volumes, the fMRIPrep standard-space images and its report remain under `<output>/smri/derivatives/`. All of these appear in `<output>/smri/products.csv`.
+
+`./run.sh qc project.toml` indexes the structural feature tables, images, native reports, run records and logs. Review brain extraction, surfaces, segmentation and standard-space alignment. `./run.sh package project.toml` creates `<output>/packages/smri/<project>_smri.tar` with these files and a SHA-256 manifest. All packaging stays local.
+
+For anatomy-only data, set `modalities = ["smri"]` in the project config and run `./run.sh plan project.toml` followed by `./run.sh run project.toml`. If the native report, preprocessed T1w or required FreeSurfer statistics are missing, the route records a failed completion check for review. The atlas statistics and native images remain in the local archive.
