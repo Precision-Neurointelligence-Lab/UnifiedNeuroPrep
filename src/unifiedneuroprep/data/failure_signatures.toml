@@ -1,0 +1,531 @@
+# Failure-signature catalog: known causes of failed processing units, read by ./run.sh triage, ./run.sh status,
+# the assistant's explain_failure tool and the Slurm finish job (src/unifiedneuroprep/triage.py).
+#
+# One [[signature]] per cause:
+#   id            short stable name (shown in status, triage and the processing log)
+#   routes        routes the signature applies to: ["any"] or a list of smri, fmri, dwi, flair, eeg
+#   slurm_states  optional sacct states that mean this cause even without a log line
+#   pattern       Python regular expression searched in the log text (case-insensitive, ^ and $ per line)
+#   cause         plain-English cause
+#   fix           recommended action: a command or a project.toml key
+#   retry         retry                      rerun with the usual retry request (a rerun fixes it)
+#                 retry-clean                rerun after the unit's work folders are dropped
+#                 retry-with-more-memory     rerun; the retry gets more memory
+#                 retry-with-more-time       rerun; the retry gets more time
+#                 do-not-retry-data-problem  left out: the input data must be fixed first
+#                 user-decision              left out: a setting, the environment or a person's decision
+#   lesson        "<docs/LESSONS.md section> :: <start of the row>" ("" when the basis is the tool's own message)
+#   example       a short synthetic log snippet with the tool's real message (tests: every pattern matches its own
+#                 example and no other example)
+#
+# Rows are tried in this order and the first match wins: scheduler kills first (they explain the errors that follow
+# them), then file-system and environment errors, then tool-specific messages. The Slurm finish job retries every
+# retry class (every retry gets the usual larger request: 2 x the time and 1.5 x the memory) and leaves the last two
+# classes out with the cause and the fix. Add a row only for a message a tool really prints, with a test example.
+
+# ---------------------------------------------------------------- scheduler
+
+[[signature]]
+id = "slurm-time-limit"
+routes = ["any"]
+slurm_states = ["TIMEOUT", "DEADLINE"]
+pattern = 'DUE TO TIME LIMIT'
+cause = "The task reached its Slurm time limit and was stopped."
+fix = "Retried automatically with 2 x the time (capped by [slurm].max_time). If most visits need longer, raise [slurm.<route>].time; a FreeSurfer topology fix that times out on every attempt usually means a poor T1w, so look at the image."
+retry = "retry-with-more-time"
+lesson = "Scheduling, reruns and job scripts :: About 1 % of visits time out on slow machines."
+example = 'slurmstepd: error: *** JOB 4242 ON node017 CANCELLED AT 2026-01-02T03:04:05 DUE TO TIME LIMIT ***'
+
+[[signature]]
+id = "slurm-oom-kill"
+routes = ["any"]
+slurm_states = ["OUT_OF_MEMORY"]
+pattern = 'oom[-_ ]kill event|Exceeded job memory limit|cgroup out-of-memory handler'
+cause = "The task used more memory than it requested and the kernel or Slurm killed it."
+fix = "Retried automatically with 1.5 x the memory (capped by [slurm].max_mem_gb). Measure the peak with sacct -j <job> -o JobID,MaxRSS,Elapsed and set [slurm.<route>].mem_gb to about 1.5 x the peak + 2 GB."
+retry = "retry-with-more-memory"
+lesson = "Scheduling, reruns and job scripts :: Jobs wait long in a shared Slurm queue because their memory request is far above use."
+example = 'slurmstepd: error: Detected 1 oom_kill event in StepId=4242.batch. Some of the step tasks have been OOM Killed.'
+
+[[signature]]
+id = "memory-allocation-failed"
+routes = ["any"]
+pattern = '\bMemoryError\b|Cannot allocate memory|std::bad_alloc'
+cause = "A program could not allocate memory inside the job's limit."
+fix = "Retried automatically with 1.5 x the memory. If it repeats at the cap, raise [slurm.<route>].mem_gb or [slurm].max_mem_gb (local runs: give the run more memory and set [execution].memory_gb)."
+retry = "retry-with-more-memory"
+lesson = "Scheduling, reruns and job scripts :: A failure is excluded although the data are fine."
+example = '''numpy.core._exceptions._ArrayMemoryError: Unable to allocate 3.2 GiB for an array
+OSError: [Errno 12] Cannot allocate memory'''
+
+[[signature]]
+id = "process-pool-killed"
+routes = ["any"]
+pattern = 'BrokenProcessPool|A process in the process pool was terminated abruptly'
+cause = "A Nipype worker process was killed while it ran, almost always because the job ran out of memory."
+fix = "Retried automatically with 1.5 x the memory; set [slurm.<route>].mem_gb higher when it repeats."
+retry = "retry-with-more-memory"
+lesson = "Scheduling, reruns and job scripts :: A failure is excluded although the data are fine."
+example = 'concurrent.futures.process.BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.'
+
+[[signature]]
+id = "slurm-preempted"
+routes = ["any"]
+slurm_states = ["PREEMPTED"]
+pattern = 'DUE TO PREEMPTION'
+cause = "A higher-priority job preempted the task."
+fix = "Nothing to do: requeued or retried automatically, and the resume keeps finished work. If preemptions repeat, list a non-preemptible partition in [slurm].partition."
+retry = "retry"
+lesson = "Review, packaging and delivery :: A rerun resumes when it should start over."
+example = 'slurmstepd: error: *** JOB 4242 ON node017 CANCELLED AT 2026-01-02T03:04:05 DUE TO PREEMPTION ***'
+
+[[signature]]
+id = "slurm-node-failure"
+routes = ["any"]
+slurm_states = ["NODE_FAIL", "BOOT_FAIL"]
+pattern = 'DUE TO NODE FAILURE'
+cause = "The compute node failed while the task ran."
+fix = "Nothing to do: retried automatically. If one node keeps failing, tell your cluster support (node name, job ids, times)."
+retry = "retry"
+lesson = "Review, packaging and delivery :: A rerun resumes when it should start over."
+example = 'slurmstepd: error: *** JOB 4242 ON node017 CANCELLED AT 2026-01-02T03:04:05 DUE TO NODE FAILURE, SEE SLURMCTLD LOG FOR DETAILS ***'
+
+[[signature]]
+id = "resource-temporarily-unavailable"
+routes = ["any"]
+pattern = 'Resource temporarily unavailable|unable to lock file'
+cause = "A lock or process limit was busy for a moment (EAGAIN), for example an HDF5 file locked by another process."
+fix = "Retried automatically. If it repeats, check that no second run of this project is active (./run.sh status project.toml) and lower [slurm].max_concurrent."
+retry = "retry"
+lesson = 'Scheduling, reruns and job scripts :: Two chains package the same study at once (HDF5 "unable to lock file", rename errors).'
+example = "OSError: Unable to open file (unable to lock file, errno = 11, error message = 'Resource temporarily unavailable')"
+
+[[signature]]
+id = "signal-usr1"
+routes = ["any"]
+pattern = 'User defined signal 1'
+cause = "A --signal=USR1 option killed the job script after its main work, so the task ended FAILED."
+fix = "Remove --signal from [slurm].extra_args (or trap the signal once the guarded step is done), then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = "Scheduling, reruns and job scripts :: A finished job is marked FAILED with signal 10 after the time limit was lowered."
+example = '/var/spool/slurmd/job4242/slurm_script: line 12: 31337 User defined signal 1   "$PY" -m unifiedneuroprep.cli run "$CONFIG"'
+
+# ---------------------------------------------------------------- file system
+
+[[signature]]
+id = "fs-io-error"
+routes = ["any"]
+pattern = 'Input/output error|\[Errno 5\]|disk I/O error'
+cause = "The shared file system returned an I/O error."
+fix = "Retried automatically after the unit's work folder is dropped. When many units fail at once the file system was overloaded: lower [slurm].max_concurrent."
+retry = "retry-clean"
+lesson = "Scheduling, reruns and job scripts :: A burst of file-system errors"
+example = "sqlite3.OperationalError: disk I/O error"
+
+[[signature]]
+id = "fs-stale-handle"
+routes = ["any"]
+pattern = 'Stale file handle|\[Errno 116\]'
+cause = "A file changed or vanished on the network file system while the task held it open."
+fix = "Retried automatically after the unit's work folder is dropped. Do not move or edit inputs while their jobs run."
+retry = "retry-clean"
+lesson = "Scheduling, reruns and job scripts :: A burst of file-system errors"
+example = "OSError: [Errno 116] Stale file handle: '/work/sub-01_ses-1/fmriprep_25_1_wf/d.json'"
+
+[[signature]]
+id = "fs-transport-endpoint"
+routes = ["any"]
+pattern = 'Transport endpoint is not connected|Cannot send after transport endpoint shutdown|\[Errno 10[78]\]'
+cause = "The connection to a network or FUSE file system dropped during the task."
+fix = "Retried automatically after the unit's work folder is dropped. If one node keeps showing it, tell your cluster support."
+retry = "retry-clean"
+lesson = "Scheduling, reruns and job scripts :: A burst of file-system errors"
+example = "OSError: [Errno 107] Transport endpoint is not connected: '/work/tmp'"
+
+[[signature]]
+id = "disk-full"
+routes = ["any"]
+pattern = 'No space left on device|\[Errno 28\]|Disk quota exceeded|\[Errno 122\]'
+cause = "The output or work file system is full, or the quota is exhausted."
+fix = "Free space or raise the quota (./run.sh doctor project.toml shows free space), or point [execution].work_dir at a file system with room; then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = "DWI and structural connectivity :: Two copies of streamlines (work and derivatives) fill scratch at tens of GB per scan."
+example = "OSError: [Errno 28] No space left on device: '/out/dwi/work/sub-01/tracks.tck'"
+
+# ---------------------------------------------------------------- containers and job environment
+
+[[signature]]
+id = "container-mount-failure"
+routes = ["any"]
+pattern = 'squashfuse\w*\b[^\n]*(exited|failed|error)|no loop devices available|failed to find loop device'
+cause = "The container image could not be mounted on this node (a node problem, not the data)."
+fix = "Retried automatically, usually on another node. If one node keeps failing, tell your cluster support (node, job ids) and steer with a [slurm] constraint; never exclude the data for this."
+retry = "retry"
+lesson = "Scheduling, reruns and job scripts :: Many tasks of one step fail on a single machine"
+example = 'FATAL:   container creation failed: mount hook function failure: mount /proc/self/fd/3->/var/apptainer/mnt/session/rootfs error: while mounting image /proc/self/fd/3: failed to find loop device: could not attach image file to loop device: no loop devices available'
+
+[[signature]]
+id = "container-image-missing"
+routes = ["any"]
+pattern = 'could not open image|manifest unknown|pull access denied'
+cause = "The configured container image is not there: a missing or unreadable .sif file, or a tag the registry does not have."
+fix = "Set the right .sif path or tag under [images]; ./run.sh doctor project.toml checks every image. Then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = ""
+example = 'FATAL:   could not open image /images/fmriprep.sif: failed to retrieve path for /images/fmriprep.sif: lstat /images/fmriprep.sif: no such file or directory'
+
+[[signature]]
+id = "container-registry-unreachable"
+routes = ["any"]
+pattern = 'pinging container registry|error fetching image to cache|While making image from oci registry'
+cause = "Apptainer tried to pull a docker:// image on a node without registry access."
+fix = "Fetch each needed image once where the registry is reachable (./run.sh images fetch project.toml --write-config; it pulls, verifies and sets the .sif paths in [images]), then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = ""
+example = 'FATAL:   While making image from oci registry: error fetching image to cache: failed to get checksum for docker://nipreps/fmriprep:25.1.3: pinging container registry registry-1.docker.io: Get "https://registry-1.docker.io/v2/": dial tcp: lookup registry-1.docker.io: no such host'
+
+[[signature]]
+id = "docker-daemon-unreachable"
+routes = ["any"]
+pattern = 'Cannot connect to the Docker daemon|permission denied while trying to connect to the Docker daemon socket'
+cause = "Docker is installed but its daemon is not running or not accessible to this user."
+fix = "Start Docker or add this user to the docker group, or set [execution].container_runtime = \"apptainer\" with .sif images; ./run.sh doctor checks it."
+retry = "user-decision"
+lesson = ""
+example = 'docker: Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?'
+
+[[signature]]
+id = "container-runtime-not-found"
+routes = ["any"]
+pattern = '\b(apptainer|singularity|docker): command not found|No such file or directory: .(apptainer|singularity|docker).'
+cause = "The job's environment has no container runtime on PATH (jobs inherit the submitting shell)."
+fix = "Load the runtime before ./run.sh run, or add the line to [slurm].setup (for example \"module load apptainer\"); then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = ""
+example = '/var/spool/slurmd/job4242/slurm_script: line 9: apptainer: command not found'
+
+[[signature]]
+id = "shared-library-missing"
+routes = ["any"]
+pattern = 'libpython[0-9.]*\.so[0-9.]*: cannot open shared object file'
+cause = "The Python the job runs cannot find its shared library: the module that provides it is not loaded in the job."
+fix = "Load the same Python module in [slurm].setup that the submitting shell uses, test it with a short job, then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = "Scheduling, reruns and job scripts :: A Python virtual environment fails in jobs with `libpython3.12.so.1.0: cannot open shared object file`"
+example = 'python3: error while loading shared libraries: libpython3.12.so.1.0: cannot open shared object file: No such file or directory'
+
+[[signature]]
+id = "module-command-missing"
+routes = ["any"]
+pattern = '\b(module|ml): command not found'
+cause = "A [slurm].setup line calls the environment-module command, but the module system is not initialised in the job shell."
+fix = "Initialise the module system first in [slurm].setup (the line your site documents), or load the modules in the submitting shell instead; then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = "Scheduling, reruns and job scripts :: A Python virtual environment fails in jobs with `libpython3.12.so.1.0: cannot open shared object file`"
+example = '/var/spool/slurmd/job4242/slurm_script: line 3: module: command not found'
+
+[[signature]]
+id = "glibc-too-old"
+routes = ["any"]
+pattern = 'version .GLIBC_[0-9.]+. not found'
+cause = "A compiled library needs a newer glibc than this host has."
+fix = "Run the route in a container: [eeg].runtime = \"apptainer\" or \"docker\" (./run.sh eeg-env needs glibc >= 2.28); then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = "EEG, FLAIR and review :: Recent numpy / scipy / onnxruntime wheels do not install on an old host glibc (2.17)."
+example = "ImportError: /lib64/libc.so.6: version `GLIBC_2.28' not found (required by onnxruntime/capi/onnxruntime_pybind11_state.so)"
+
+[[signature]]
+id = "eeg-python-module-missing"
+routes = ["eeg"]
+pattern = 'ModuleNotFoundError: No module named .(mne|mne_icalabel|mne_bids|pyprep|onnxruntime|nibabel|numpy|scipy|pandas|sklearn)'
+cause = "The host Python set in [eeg].python lacks a module the EEG route imports."
+fix = "Install the locked environment with ./run.sh eeg-env <[eeg].python>, or use a container runtime; ./run.sh doctor project.toml lists missing modules."
+retry = "user-decision"
+lesson = "EEG, FLAIR and review :: Recent numpy / scipy / onnxruntime wheels do not install on an old host glibc (2.17)."
+example = "ModuleNotFoundError: No module named 'mne_icalabel'"
+
+[[signature]]
+id = "script-edited-while-running"
+routes = ["any"]
+pattern = 'syntax error: unexpected end of file|unexpected EOF while looking for matching'
+cause = "Bash read a script that was changed while the job ran (bash reads scripts piece by piece)."
+fix = "Retried automatically with a fresh copy. Install script changes by writing a new file and renaming it (cp f f.new && mv -f f.new f), never by editing in place."
+retry = "retry"
+lesson = 'Scheduling, reruns and job scripts :: A running job dies with "unexpected EOF" after its script was edited.'
+example = '/work/extension/run.sh: line 88: syntax error: unexpected end of file'
+
+[[signature]]
+id = "bash-empty-array"
+routes = ["any"]
+pattern = '\[@\]: unbound variable'
+cause = "A host shell script expands an empty array under set -u with bash older than 4.4."
+fix = "Write ${a[@]+\"${a[@]}\"} where an array can be empty (or run the script with a newer bash); then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = 'Scheduling, reruns and job scripts :: A host script stops with "a[@]: unbound variable" under `set -u`.'
+example = '/work/extension/run.sh: line 14: extra[@]: unbound variable'
+
+# ---------------------------------------------------------------- Slurm submission (reasons recorded by the finish job)
+
+[[signature]]
+id = "slurm-submit-limit"
+routes = ["any"]
+pattern = 'QOSMaxSubmitJob\w*|AssocMaxSubmitJobLimit|MaxSubmitJobs\w*'
+cause = "Slurm refused the retry array because the account or QOS submit limit was reached."
+fix = "Wait until fewer jobs are queued, then ./run.sh run project.toml --retry-failed; with a small limit lower [slurm].max_array_size."
+retry = "user-decision"
+lesson = "Scheduling, reruns and job scripts :: At the account submit limit, chain-stage `sbatch` calls fail and the chain stops silently."
+example = 'retry not submitted: sbatch refused the job: sbatch: error: QOSMaxSubmitJobPerUserLimit'
+
+[[signature]]
+id = "slurm-request-over-limit"
+routes = ["any"]
+pattern = 'Job violates accounting/QOS policy|Requested time limit is invalid|QOSMax\w*PerJob\w*'
+cause = "Slurm refused the request: the time, memory or CPU request is above a partition or QOS limit (often an enlarged retry)."
+fix = "Set [slurm].max_time and [slurm].max_mem_gb to your partition and QOS limits (sinfo -o \"%P %l %m\") so enlarged retries stay inside them, then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = ""
+example = 'retry not submitted: sbatch refused the job: sbatch: error: Batch job submission failed: Requested time limit is invalid (missing or exceeds some limit)'
+
+[[signature]]
+id = "slurm-invalid-setting"
+routes = ["any"]
+pattern = 'Invalid partition name specified|Invalid account or account/partition combination specified|Invalid qos specification|Invalid feature specification'
+cause = "Slurm does not know a configured partition, account, QOS or constraint."
+fix = "Correct [slurm].partition, account, qos or constraint (or the selected [slurm].profile); ./run.sh doctor project.toml checks them with sinfo and sacctmgr. Preview the jobs with ./run.sh run project.toml --dry-run."
+retry = "user-decision"
+lesson = ""
+example = 'retry not submitted: sbatch refused the job: sbatch: error: Batch job submission failed: Invalid partition name specified'
+
+# ---------------------------------------------------------------- FreeSurfer (fMRIPrep, sMRIPrep, QSIRecon, FLAIR regional)
+
+[[signature]]
+id = "freesurfer-license-missing"
+routes = ["any"]
+pattern = 'valid (FreeSurfer )?license file is required'
+cause = "The FreeSurfer license file was not found or not readable inside the container."
+fix = "Set [tools].fs_license to a readable license file (free registration at https://surfer.nmr.mgh.harvard.edu/registration.html), check with ./run.sh doctor project.toml, then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = 'DWI and structural connectivity :: QSIRecon stops at once: "A valid FreeSurfer license file is required".'
+example = 'RuntimeError: ERROR: a valid license file is required for FreeSurfer to run. fMRIPrep looked for an existing license file at several paths'
+
+[[signature]]
+id = "freesurfer-path-too-long"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = '\*\*\* buffer overflow detected \*\*\*'
+cause = "FreeSurfer (mris_expand) crashed on a work path longer than its internal limit."
+fix = "Leave [execution].work_dir unset (the plan picks a short path) or set a short one, then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = "sMRI and FreeSurfer :: fMRIPrep's FreeSurfer `mris_expand` reports a buffer overflow"
+example = '*** buffer overflow detected ***: terminated'
+
+[[signature]]
+id = "freesurfer-talairach-failed"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = 'talairach\.xfm \*+FAILED|mpr2mni305 failed|no voxels in register'
+cause = "recon-all could not register the T1w to Talairach space: a missing or wrong orientation in the header, an MP2RAGE background or a poor T1w. FreeSurfer uses a fixed seed, so a plain rerun fails the same way."
+fix = "Inspect the T1w and its qform/sform; fix the header or mask the background in a working copy of the input (never use -notal-check), point [project].bids at it and run ./run.sh run project.toml --retry-failed. A person may decide to process the visit without FreeSurfer."
+retry = "do-not-retry-data-problem"
+lesson = "sMRI and FreeSurfer :: recon-all fails identically on a retry"
+example = 'ERROR: talairach_afd: Talairach Transform: transforms/talairach.xfm ***FAILED*** (p=0.0000, pval=0.0000 < threshold=0.0050)'
+
+[[signature]]
+id = "freesurfer-surface-failed"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = 'final distance error'
+cause = "FreeSurfer surface inflation failed on this anatomy; with the fixed seed a rerun fails the same way."
+fix = "Review the T1w and the surfaces; record the visit for T1w review and decide whether to process it without FreeSurfer. Rerun only after a fix with ./run.sh run project.toml --retry-failed."
+retry = "do-not-retry-data-problem"
+lesson = "sMRI and FreeSurfer :: recon-all fails identically on a retry"
+example = 'mris_inflate: final distance error'
+
+[[signature]]
+id = "freesurfer-empty-annotation"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = 'surface must have annotation'
+cause = "An interrupted attempt left an empty annotation file that the resumed recon-all trusted."
+fix = "Retried automatically: before a resume the runner removes empty surface, label and transform files of the visit's FreeSurfer subject."
+retry = "retry"
+lesson = 'sMRI and FreeSurfer :: A restarted recon-all fails with "surface must have annotation"'
+example = 'MRISreadAnnotation: surface must have annotation lh.aparc.annot'
+
+[[signature]]
+id = "freesurfer-volume-cut-short"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = 'mghRead\b[^\n]*read error'
+cause = "A FreeSurfer volume (.mgz) was cut short by a kill while it was written."
+fix = "Retried automatically: before a resume the runner tests every mri/*.mgz and removes broken ones."
+retry = "retry"
+lesson = "sMRI and FreeSurfer :: A FreeSurfer `.mgz` file was interrupted mid-write."
+example = 'mghRead(/out/sourcedata/freesurfer/sub-01/mri/orig.mgz, -1): read error'
+
+[[signature]]
+id = "freesurfer-stale-lock"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = 'recon-all is already running'
+cause = "A stale IsRunning file from a killed attempt makes recon-all refuse to start."
+fix = "Retried automatically: the runner removes the stale IsRunning file of the visit's FreeSurfer subject before a resume."
+retry = "retry"
+lesson = "sMRI and FreeSurfer :: A restart leaves empty surface files, partial statistics or stale locks."
+example = 'ERROR: it appears that recon-all is already running for sub-01 based on the presence of /out/sourcedata/freesurfer/sub-01/scripts/IsRunning.lh+rh.'
+
+[[signature]]
+id = "freesurfer-import-interrupted"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = 'no run data found'
+cause = "recon-all was interrupted during its first import, so the subject folder has no input volume."
+fix = "Retried automatically: the runner removes such a subject folder so recon-all starts again."
+retry = "retry"
+lesson = "sMRI and FreeSurfer :: A restart leaves empty surface files, partial statistics or stale locks."
+example = 'ERROR: no run data found in /out/sourcedata/freesurfer/sub-01/mri/orig. Make sure to have a volume called 001.mgz there.'
+
+[[signature]]
+id = "freesurfer-fsaverage-partial"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = 'fsaverage/surf/[lr]h\.sphere\.reg'
+cause = "The fsaverage copy in the FreeSurfer subjects folder is incomplete (an interrupted first copy or concurrent starts)."
+fix = "Retried automatically: a private run folder drops the partial fsaverage so the next attempt copies it again."
+retry = "retry"
+lesson = "DWI and structural connectivity :: Several visits start recon-all in one `SUBJECTS_DIR` at once."
+example = 'ERROR: could not read /out/sourcedata/freesurfer/fsaverage/surf/lh.sphere.reg'
+
+[[signature]]
+id = "freesurfer-damaged-stats"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = 'damaged stats file'
+cause = "A FreeSurfer statistics table was cut short by a kill."
+fix = "Retried automatically: damaged .stats files are removed before the resume and recreated."
+retry = "retry"
+lesson = "sMRI and FreeSurfer :: A FreeSurfer `.stats` file cut short by a kill"
+example = 'damaged stats file lh.aparc.stats: last row has 7 of 10 columns'
+
+[[signature]]
+id = "freesurfer-parallel-race"
+routes = ["smri", "fmri", "dwi", "flair"]
+pattern = 'cannot find [lr?]h\.white\.H'
+cause = "A software race in recon-all -parallel, not a data problem."
+fix = "Retried automatically. If it repeats, move the visit's FreeSurfer folder aside and run recon-all once without -parallel."
+retry = "retry"
+lesson = 'sMRI and FreeSurfer :: A recon-all `-parallel` race fails with "Cannot find ?h.white.H"'
+example = 'ERROR: cannot find lh.white.H'
+
+# ---------------------------------------------------------------- fMRIPrep and Nipype
+
+[[signature]]
+id = "fmriprep-spline-grid"
+routes = ["smri", "fmri"]
+pattern = 'not aligned with spline grids'
+cause = "A tiny obliquity in the BOLD or field-map header fails fMRIPrep's spline-grid check."
+fix = "Make the BOLD and field-map affines axis-aligned (header only) in a working copy of the input, point [project].bids at it and run ./run.sh run project.toml --retry-failed."
+retry = "do-not-retry-data-problem"
+lesson = 'Inputs and study design :: fMRIPrep 25.1.3 stops with "Reference passed is not aligned with spline grids".'
+example = 'ValueError: Reference passed is not aligned with spline grids'
+
+[[signature]]
+id = "fmriprep-report-indexerror"
+routes = ["smri", "fmri"]
+pattern = 'reportlet\.py[\s\S]{0,3000}?IndexError: list index out of range'
+cause = "fMRIPrep's report assembly crashed after the data nodes finished (transient)."
+fix = "Retried automatically; a resume finishes almost every case."
+retry = "retry"
+lesson = "Resting fMRI and functional connectivity :: fMRIPrep 25.1.3 stops in report assembly with `IndexError: list index out of range`"
+example = '''  File "/opt/conda/lib/python3.11/site-packages/nireports/assembler/reportlet.py", line 284, in __init__
+    contents = files[0]
+IndexError: list index out of range'''
+
+[[signature]]
+id = "fmriprep-report-axes"
+routes = ["smri", "fmri"]
+pattern = 'KeyError: <Axes:'
+cause = "A report-only crash on oblique BOLD grids; the data outputs exist."
+fix = "Retried automatically: keep [execution].fmriprep_patches = true (the bundled patch fixes this report node) and the resume reuses the cached data. When it is in fmap_rpt, check the field-map mask in the report."
+retry = "retry"
+lesson = "Resting fMRI and functional connectivity :: fMRIPrep 25.1.3 fails at the end with `KeyError: <Axes: >`"
+example = 'KeyError: <Axes: >'
+
+[[signature]]
+id = "nipype-cache-damaged"
+routes = ["any"]
+pattern = 'EOFError: Ran out of input|result_[\w.-]*\.pklz[^\n]*(No such file|not found)|(No such file|FileNotFoundError)[^\n]*result_[\w.-]*\.pklz'
+cause = "An empty or missing Nipype result file from a killed attempt; the workflow can hang or crash on resume."
+fix = "Retried automatically after the unit's work folder is dropped."
+retry = "retry-clean"
+lesson = "Resting fMRI and functional connectivity :: fMRIPrep stalls with idle CPU and a silent log after a preemption."
+example = 'EOFError: Ran out of input'
+
+[[signature]]
+id = "nipype-cached-input-missing"
+routes = ["any"]
+pattern = 'representing an existing file, but a value of|must be an existing (file|directory) name'
+cause = "A Nipype cache points at an input path that no longer exists (a moved input or an earlier job's staged copy)."
+fix = "Retried automatically with a fresh work folder. If inputs were moved or renamed under a running study, rerun the affected visits from scratch."
+retry = "retry-clean"
+lesson = 'Scheduling, reruns and job scripts :: A rerun fails within minutes in nipype with "must be ... an existing file"'
+example = "TraitError: The 'in_file' trait of a ApplyTransformsInputSpec instance must be a pathlike object or string representing an existing file, but a value of '/tmp/job4242/bids/sub-01/ses-1/anat/sub-01_ses-1_T1w.nii.gz' <class 'str'> was specified."
+
+[[signature]]
+id = "bold-too-short-for-filter"
+routes = ["fmri"]
+pattern = 'must be greater than padlen'
+cause = "A BOLD run is too short for the band-pass filter after the non-steady-state volumes are dropped."
+fix = "Leave the short run out of the input view, or accept the visit without it, then ./run.sh run project.toml --retry-failed; runs near the minimum are warned in fmri/preflight.tsv."
+retry = "do-not-retry-data-problem"
+lesson = "Resting fMRI and functional connectivity :: A run with exactly the minimum number of volumes passes the pre-flight and fails at the band-pass"
+example = 'ValueError: The length of the input vector x must be greater than padlen, which is 33.'
+
+[[signature]]
+id = "bold-reference-blowup"
+routes = ["fmri"]
+pattern = '^\s*bet2?\s[^\n]*\n[\s\S]{0,600}?Segmentation fault'
+cause = "FSL bet crashed on the BOLD reference (the bias-corrected reference became inf/NaN) while the raw BOLD is intact."
+fix = "When it repeats, leave out that run only (a BIDS view without it) and keep the rest of the visit; record the decision with ./run.sh review."
+retry = "user-decision"
+lesson = "Resting fMRI and functional connectivity :: The bias-corrected BOLD reference turns into inf/NaN and `bet2` segfaults"
+example = '''Command:
+bet /work/sub-01_ses-1/ref_bold_corrected.nii.gz /work/sub-01_ses-1/ref_bold_brain.nii.gz -f 0.2 -m
+Standard error:
+Segmentation fault (core dumped)
+Return code: 139'''
+
+# ---------------------------------------------------------------- QSIPrep / QSIRecon
+
+[[signature]]
+id = "qsirecon-anat-not-found"
+routes = ["dwi"]
+pattern = 'requires a T1w/ACPC-to-template transform'
+cause = "QSIRecon found no anatomical transform, usually because a folder in the path is named like a BIDS datatype (anat, func, dwi, ...) and PyBIDS misread it."
+fix = "The runner mounts such paths at a neutral container path; if it still happens, move the output (or input) to a path without such a folder name and run ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = 'DWI and structural connectivity :: QSIRecon stops with "Reconstruction workflow requires a T1w/ACPC-to-template transform.'
+example = 'ValueError: Reconstruction workflow requires a T1w/ACPC-to-template transform. None were found.'
+
+[[signature]]
+id = "qsirecon-no-shells"
+routes = ["dwi"]
+pattern = 'Number of labels is \d+\. Valid values are 2 to n_samples - 1'
+cause = "The diffusion scheme has a different b-value for nearly every volume, so QSIRecon's shell classifier fails."
+fix = "Use the default [images].qsirecon image (the bundled patch treats such scans as non-shelled) and review the gradient scheme with a researcher before ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = "DWI and structural connectivity :: A nominally multi-shell series has a different b-value for nearly every direction."
+example = 'ValueError: Number of labels is 24. Valid values are 2 to n_samples - 1 (inclusive)'
+
+# ---------------------------------------------------------------- MNE (EEG)
+
+[[signature]]
+id = "eeg-montage-mismatch"
+routes = ["eeg"]
+pattern = 'DigMontage is only a subset of info'
+cause = "The configured EEG montage lacks some channels of the recording (labels such as 'EEG Fp1-REF' or different case)."
+fix = "Set [eeg].montage to a template that holds every EEG channel (or leave it empty to pick one automatically), or fix channel names and types in channels.tsv of a working copy; then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = "EEG, FLAIR and review :: EDF-style channel labels (`EEG Fp1-REF`) or case differences do not match a template montage."
+example = 'ValueError: DigMontage is only a subset of info. There are 2 channel positions not present in the DigMontage. The channels missing from the montage are: EEG Fp1-REF, EEG Fp2-REF.'
+
+[[signature]]
+id = "eeg-condition-labels"
+routes = ["eeg"]
+pattern = 'No matching events found for'
+cause = "None of the recording's events match the configured eye-state labels."
+fix = "Check events.tsv and set [eeg].event_column, open_labels and closed_labels to the dataset's labels, then ./run.sh run project.toml --retry-failed."
+retry = "user-decision"
+lesson = "EEG, FLAIR and review :: A resting recording has event markers, but none match the condition labels."
+example = 'ValueError: No matching events found for eyes_open (event id 1)'

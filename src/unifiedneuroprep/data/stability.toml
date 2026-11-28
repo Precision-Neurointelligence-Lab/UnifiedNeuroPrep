@@ -1,0 +1,442 @@
+# Stability tiers of every public interface: CLI commands, processing routes and optional features, workbench
+# endpoints and MCP tools. This file is the one source; docs/STABILITY.md is generated from it with
+#   PYTHONPATH=src python3 -m unifiedneuroprep.stability --write
+# and tests/test_stability.py fails when a command, route, workbench action or MCP tool has no entry here, or when
+# docs/STABILITY.md is out of date.
+#
+# tier = "stable" | "experimental" (see [tiers]); evidence = what in this repository supports the tier;
+# validation = the end-to-end evidence shown on the Modalities page (routes only).
+# MCP tools also carry version = an integer raised whenever the tool's input schema or result shape changes; the
+# snapshot in tests/contracts/mcp_contract.json records it (see docs/STABILITY.md, "MCP contract").
+
+format = 1
+mcp_contract = "1.0"
+
+[tiers]
+stable = "Name, options and output layout are kept compatible. A breaking change is made only on purpose and described in the change that makes it; for MCP tools it also raises the tool version, and for a stable tool the contract version. Stable describes the interface; it is not a claim that results are valid for your data, which still need QC review."
+experimental = "Works and is tested, but options, outputs or results may change in any release without a deprecation period. Pin the release and check outputs carefully before relying on it for a study."
+
+# ---------------------------------------------------------------- CLI commands (./run.sh <command>)
+
+[cli.doctor]
+tier = "stable"
+summary = "Read-only install and project self-check"
+evidence = "tests/test_doctor.py; docs/SETUP.md 'Check the installation first'"
+
+[cli.init]
+tier = "stable"
+summary = "Create or complete project.toml"
+evidence = "tests/test_init.py; same writer as the workbench setup"
+
+[cli.inventory]
+tier = "stable"
+summary = "Index BIDS sessions into metadata/sessions.csv"
+evidence = "tests/test_cli_all.py, tests/test_visits.py"
+
+[cli.plan]
+tier = "stable"
+summary = "Pre-flight checks and ready / skip / blocked routes"
+evidence = "tests/test_workflow.py, tests/test_preflight.py, tests/test_preflight_parity.py"
+
+[cli.run]
+tier = "stable"
+summary = "Process ready routes locally or as Slurm job arrays"
+evidence = "tests/test_local.py, tests/test_scheduler.py; validated fMRI and DWI end-to-end examples"
+
+[cli.qc]
+tier = "stable"
+summary = "Collect QC evidence into qc_summary.json"
+evidence = "tests/test_qc.py, tests/test_mri_auto_qc.py"
+
+[cli.package]
+tier = "stable"
+summary = "Write local archives with SHA-256 manifests"
+evidence = "tests/test_package.py (the --shareable option is listed under features)"
+
+[cli.all]
+tier = "stable"
+summary = "inventory, plan, run, qc and package in one call"
+evidence = "tests/test_cli_all.py"
+
+[cli.review]
+tier = "stable"
+summary = "Record a researcher QC decision"
+evidence = "tests/test_jobs_reviews.py"
+
+[cli.status]
+tier = "stable"
+summary = "Slurm units per route and job ids"
+evidence = "tests/test_scheduler.py; Modalities page: scheduler validated (job arrays, automatic retries)"
+
+[cli.cancel]
+tier = "stable"
+summary = "Cancel this project's queued and running Slurm jobs"
+evidence = "tests/test_scheduler.py"
+
+[cli.web]
+tier = "stable"
+summary = "Loopback-only browser workbench"
+evidence = "tests/test_web_all.py, tests/test_intake_web.py; individual workbench actions have their own tiers"
+
+[cli.skills]
+tier = "stable"
+summary = "Install or check the coding-agent skills"
+evidence = "tests/test_skills_install.py"
+
+[cli.mcp]
+tier = "stable"
+summary = "Read-only MCP server on stdio"
+evidence = "tests/test_mcp.py; contract snapshot tests/test_mcp_contract.py; individual tools have their own tiers"
+
+[cli.dicom]
+tier = "experimental"
+summary = "DICOM to BIDS: scan, probe, convert, classify, assemble"
+evidence = "tests/test_intake_web.py; series classification is heuristic and mapping.tsv must be reviewed; no validated end-to-end example"
+
+[cli.eeg-env]
+tier = "experimental"
+summary = "Install the locked EEG environment into a host Python"
+evidence = "tests/test_eeg_env.py; the container route is the reference environment"
+
+[cli.images]
+tier = "experimental"
+summary = "List, fetch (Apptainer pull or Docker pull, verified, on demand) or build the container images a project needs"
+evidence = "tests/test_images.py (fake apptainer and docker executables; no real pulls); new in this release"
+
+[cli.methods]
+tier = "experimental"
+summary = "Print or regenerate the methods text and citations of a package"
+evidence = "tests/test_methods.py; new in this release"
+
+[cli.triage]
+tier = "experimental"
+summary = "Group failed units by known failure signature with cause, fix and retry class"
+evidence = "tests/test_triage.py; signatures from docs/LESSONS.md; new in this release"
+
+[cli.verify]
+tier = "experimental"
+summary = "Check a package against its SHA-256 checksums (exit 0 match, 1 mismatch, 2 incomplete)"
+evidence = "tests/test_verify.py; new in this release"
+
+[cli.dwi-matrix]
+tier = "experimental"
+summary = "One MRtrix matrix from a DWI-space atlas and tractogram"
+evidence = "tests/test_dwi_recon.py; low-level helper of the MRtrix backend, which has no validated example"
+
+[cli.ask]
+tier = "experimental"
+summary = "One question to the project assistant (LLM provider)"
+evidence = "tests/test_assistant.py; answers depend on the provider and model; the tool protocol may change"
+
+[cli.chat]
+tier = "experimental"
+summary = "Optional Q&A with an LLM provider"
+evidence = "tests/test_chat.py; answers depend on the provider and model"
+
+# ---------------------------------------------------------------- processing routes and optional features
+
+[routes.smri]
+tier = "stable"
+summary = "fMRIPrep anatomy-only + FreeSurfer, feature tables, MNI region volumes"
+evidence = "tests/test_local.py, tests/test_visits.py, tests/test_mri_auto_qc.py; same fMRIPrep + FreeSurfer anatomy as the validated fMRI example"
+validation = "validated end-to-end example (1 subject, 1 visit, fMRIPrep 25.1.3 anatomy + FreeSurfer, feature tables and MNI region volumes)"
+
+[routes.fmri]
+tier = "stable"
+summary = "fMRIPrep resting fMRI with 13-atlas ROI time series and FC"
+evidence = "tests/test_connectivity.py, tests/test_atlas_alignment.py, tests/test_dwi_sdc.py"
+validation = "validated end-to-end example (1 subject, 2 visits, fMRIPrep 25.1.3, FC for 13 atlases)"
+
+[routes.dwi]
+tier = "stable"
+summary = "QSIPrep preprocessing"
+evidence = "tests/test_dwi_recon.py, tests/test_dwi_sdc.py"
+validation = "validated end-to-end example (QSIPrep 1.1.1 + QSIRecon 1.2.0)"
+
+[routes."dwi.dsi_studio"]
+tier = "stable"
+summary = "QSIRecon DSI Studio GQI structural matrices for the 13 atlases"
+evidence = "tests/test_dwi_recon.py"
+validation = "validated end-to-end example (DSI Studio GQI, 13 atlases)"
+
+[routes."dwi.mrtrix"]
+tier = "experimental"
+summary = "QSIRecon MRtrix structural matrices (connectomes = [\"mrtrix\"])"
+evidence = "tests/test_dwi_recon.py; not part of the validated example, which selects DSI Studio"
+validation = "none"
+
+[routes."dwi.unshelled_hmc"]
+tier = "experimental"
+summary = "Head-motion model for DWI without shells ([dwi].unshelled_hmc_model)"
+evidence = "tests/test_dwi_recon.py"
+validation = "none"
+
+[routes.eeg]
+tier = "stable"
+summary = "Sensor-level EEG: filtering, bad channels, ICA + ICLabel, band power"
+evidence = "tests/test_eeg_pl_port.py, tests/test_eeg_metadata.py"
+validation = "validated end-to-end example (1 subject, eyes-open + eyes-closed, included Apptainer environment); scheduler validated (job arrays and automatic retries)"
+
+[routes."eeg.source"]
+tier = "experimental"
+summary = "Template-head source ROI time series, power and connectivity ([eeg].source = true)"
+evidence = "tests/test_eeg_metadata.py covers only its QC flags; no unit test of the source model; not covered by a validated example"
+validation = "none"
+
+[routes.flair]
+tier = "stable"
+summary = "LST-AI native lesion segmentation, total volume and overlay QC"
+evidence = "tests/test_flair_local.py, tests/test_flair_inputs.py; pipelines/flair/README.md (LST-AI 1.2.0, repeatable registration wrapper)"
+validation = "validated end-to-end example (1 subject, 1 visit, LST-AI 1.2.0 on CPU)"
+
+[routes."flair.regional"]
+tier = "experimental"
+summary = "FreeSurfer/FSL regional lesion measures (PV/deep, JHU, lobar, bullseye)"
+evidence = "tests/test_flair_local.py; optional environment, not covered by a validated example"
+validation = "none"
+
+[routes.extensions]
+tier = "experimental"
+summary = "Extension routes from extensions/<name>.toml"
+evidence = "examples/extensions/*.toml are examples only"
+validation = "none"
+
+[routes."backend.slurm"]
+tier = "stable"
+summary = "Slurm job arrays, finish job and bounded automatic retries"
+evidence = "tests/test_scheduler.py"
+validation = "scheduler validated (EEG example)"
+
+[routes."backend.slurm.eeg_tasks"]
+tier = "experimental"
+summary = "EEG on Slurm as array tasks of [slurm.eeg].subjects_per_task subjects (default 8), route index collected by the finish job; requests capped at the partition's time limit ([slurm].max_time or sinfo)"
+evidence = "tests/test_scheduler.py (EEGArrayTest), tests/test_eeg_metadata.py (EEGArrayModesTests: same index, settings and manifest as one whole-route run)"
+validation = "none; the validated scheduler example ran EEG as one job per route"
+
+[routes."run.retry_selection"]
+tier = "experimental"
+summary = "run --retry-failed with --retry-route, --retry-unit or --retry-file: resubmit only the chosen left-out units"
+evidence = "tests/test_scheduler.py (RetrySelectionTest)"
+validation = "none"
+
+[routes."run.auto_fetch_images"]
+tier = "experimental"
+summary = "[execution].auto_fetch_images = true or run --fetch-images: download the missing images of the routes this run will process before anything starts (default off)"
+evidence = "tests/test_images.py (auto fetch tests: off by default, only needed routes, failure stops before submission, dry run fetches nothing)"
+validation = "none"
+
+[routes."package.shareable"]
+tier = "experimental"
+summary = "package --shareable: rewrite local paths, user and host names in text records"
+evidence = "tests/test_package.py; text records only, imaging data unchanged; review the archive before sharing"
+validation = "none"
+
+# ---------------------------------------------------------------- local workbench (./run.sh web)
+# GET requests serve the page; POST /api/action takes {"action": <name>, ...}.
+
+[web."GET /api/health"]
+tier = "stable"
+summary = "Local mode and the per-start request token"
+evidence = "website/workbench.js reads it on load"
+
+[web."GET pages"]
+tier = "stable"
+summary = "The bundled website pages and case-study images"
+evidence = "web.PUBLIC_FILES allow list"
+
+[web.project]
+tier = "stable"
+summary = "Create project.toml (same writer as init)"
+evidence = "tests/test_intake_web.py"
+
+[web.setup]
+tier = "stable"
+summary = "Guided setup questions (same as init)"
+evidence = "tests/test_init.py"
+
+[web.plan]
+tier = "stable"
+summary = "Readiness plan"
+evidence = "same make_plan as ./run.sh plan (tests/test_workflow.py); tests/test_agent.py"
+
+[web.inventory]
+tier = "stable"
+summary = "Write metadata/sessions.csv"
+evidence = "same discover/write_index as ./run.sh inventory (tests/test_cli_all.py)"
+
+[web.qc]
+tier = "stable"
+summary = "Collect QC evidence"
+evidence = "same write_qc as ./run.sh qc (tests/test_qc.py)"
+
+[web.qc_review]
+tier = "stable"
+summary = "Record a researcher QC decision"
+evidence = "same record_human_review as ./run.sh review (tests/test_jobs_reviews.py)"
+
+[web.package]
+tier = "stable"
+summary = "Write local packages"
+evidence = "same package_project as ./run.sh package (tests/test_package.py)"
+
+[web.run]
+tier = "stable"
+summary = "Process ready routes (foreground)"
+evidence = "same make_plan/submit as ./run.sh run (tests/test_workflow.py, tests/test_local.py)"
+
+[web.run_all]
+tier = "stable"
+summary = "Process, collect QC and package"
+evidence = "tests/test_web_all.py"
+
+[web.job_start]
+tier = "stable"
+summary = "Start the background local job"
+evidence = "tests/test_jobs_reviews.py"
+
+[web.job_status]
+tier = "stable"
+summary = "Progress, logs and failures of the local job"
+evidence = "tests/test_jobs_reviews.py"
+
+[web.dicom]
+tier = "experimental"
+summary = "Run one DICOM stage"
+evidence = "tests/test_intake_web.py; same tier as the dicom command"
+
+[web.mapping]
+tier = "experimental"
+summary = "Read mapping.tsv for review"
+evidence = "no direct test; same tier as the dicom command"
+
+[web.overrides]
+tier = "experimental"
+summary = "Save mapping.tsv overrides"
+evidence = "no direct test; same tier as the dicom command"
+
+[web.chat]
+tier = "experimental"
+summary = "Q&A with the configured provider (no project data)"
+evidence = "tests/test_intake_web.py, tests/test_chat.py"
+
+[web.agent]
+tier = "experimental"
+summary = "Provider picks one allow-listed local action (question text only)"
+evidence = "tests/test_agent.py"
+
+[web.agent_execute]
+tier = "experimental"
+summary = "Run a confirmed agent action (run_all or package)"
+evidence = "tests/test_agent.py"
+
+[web.assistant]
+tier = "experimental"
+summary = "Project assistant question with read-only tools"
+evidence = "tests/test_assistant.py"
+
+[web.assistant_execute]
+tier = "experimental"
+summary = "Confirm or cancel one assistant proposal"
+evidence = "tests/test_assistant.py"
+
+[web.vision_images]
+tier = "experimental"
+summary = "List QC figures that could be sent for image review"
+evidence = "tests/test_vision.py"
+
+[web.vision_review]
+tier = "experimental"
+summary = "Send up to 4 selected QC figures to the provider after confirmation"
+evidence = "tests/test_vision.py"
+
+# ---------------------------------------------------------------- MCP tools (./run.sh mcp)
+
+[mcp.list_projects]
+tier = "stable"
+version = 1
+summary = "Configured projects and their routes"
+evidence = "tests/test_mcp.py, tests/test_mcp_contract.py"
+
+[mcp.project_summary]
+tier = "stable"
+version = 1
+summary = "Inventory counts"
+evidence = "tests/test_mcp.py, tests/test_mcp_contract.py"
+
+[mcp.plan]
+tier = "stable"
+version = 1
+summary = "Ready / skip / blocked routes (computed without writing tables)"
+evidence = "tests/test_mcp_contract.py"
+
+[mcp.status]
+tier = "stable"
+version = 1
+summary = "Slurm status, local job and run records"
+evidence = "tests/test_mcp.py, tests/test_mcp_contract.py"
+
+[mcp.qc_summary]
+tier = "stable"
+version = 1
+summary = "qc_summary.json: attention, flags, review items, decisions"
+evidence = "tests/test_mcp_contract.py"
+
+[mcp.left_out]
+tier = "stable"
+version = 1
+summary = "left_out.tsv reasons and preflight.tsv findings"
+evidence = "tests/test_mcp.py, tests/test_mcp_contract.py"
+
+[mcp.log_tail]
+tier = "stable"
+version = 1
+summary = "End of a unit log or text file under the output"
+evidence = "tests/test_mcp.py, tests/test_mcp_contract.py"
+
+[mcp.log_search]
+tier = "stable"
+version = 1
+summary = "Matching lines in unit logs or a text file"
+evidence = "tests/test_mcp.py, tests/test_mcp_contract.py"
+
+[mcp.explain_failure]
+tier = "stable"
+version = 2
+summary = "Run records, Slurm attempts and last error lines of a unit"
+evidence = "tests/test_mcp_contract.py"
+
+[mcp.processing_log]
+tier = "stable"
+version = 1
+summary = "Entries of logs/processing_log.md"
+evidence = "tests/test_processing_log.py, tests/test_mcp_contract.py"
+
+[mcp.explain_step]
+tier = "stable"
+version = 1
+summary = "Plain-language notes of one processing step"
+evidence = "tests/test_mcp.py, tests/test_processing_log.py"
+
+[mcp.doctor]
+tier = "experimental"
+version = 1
+summary = "Install self-check (no registry probe, no probe file)"
+evidence = "tests/test_mcp_contract.py; the list of checks depends on the host and may grow"
+
+[mcp.draft_qc_note]
+tier = "experimental"
+version = 1
+summary = "Draft QC note text (nothing recorded)"
+evidence = "tests/test_mcp_contract.py; wording of the draft may change"
+
+[mcp.dataset_catalog]
+tier = "experimental"
+version = 1
+summary = "Public dataset catalog of the project page"
+evidence = "tests/test_mcp.py; reads website files whose fields may change"
+
+[mcp.propose_action]
+tier = "stable"
+version = 1
+summary = "Exact ./run.sh command for run, retry, cancel or review (never executed)"
+evidence = "tests/test_mcp.py (nothing executed), tests/test_mcp_contract.py"

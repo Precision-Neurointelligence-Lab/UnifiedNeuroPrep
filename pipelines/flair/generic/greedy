@@ -1,0 +1,17 @@
+#!/bin/sh
+# Make LST-AI affine registration repeatable; pass all other greedy calls through.
+# greedy's affine mode (-a) jitters its sample points at random (-jitter, default 0.5 voxel) and has no seed
+# option, so repeated LST-AI runs of the same images gave rigid transforms about 0.5 degree apart, and the
+# skull stripping and WMH mask followed. Validated with LST-AI 1.2.0 (jqmcginnis/lst-ai:v1.2.0).
+real=/usr/local/bin/greedy
+affine=0
+jitter=0
+for argument in "$@"; do
+  [ "$argument" = "-a" ] && affine=1
+  [ "$argument" = "-jitter" ] && jitter=1
+done
+if [ "$affine" = 1 ] && [ "$jitter" = 0 ]; then
+  echo "greedy wrapper: affine registration with -jitter 0" >&2
+  exec "$real" -jitter 0 "$@"
+fi
+exec "$real" "$@"

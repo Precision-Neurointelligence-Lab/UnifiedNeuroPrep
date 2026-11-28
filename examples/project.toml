@@ -1,0 +1,90 @@
+[project]
+name = "ExampleStudy"
+bids = "/path/to/BIDS"
+output = "/path/to/output"
+modalities = ["smri", "fmri", "dwi", "eeg", "flair"]
+
+[execution]
+backend = "auto" # auto: Slurm job arrays when sbatch is available (and not inside a job), else local; or "local" / "slurm".
+container_runtime = "auto" # Docker tags use Docker; .sif or docker:// images use Apptainer.
+# max_threads = 4 # Default: at most 8 locally; inside a Slurm job all of the job's CPUs. Set only to limit.
+# memory_gb = 16 # Only set to the actual memory allocated to this run.
+# work_dir = "/short/writable/work" # Optional persistent override (each project works in <work_dir>/<route>/<token>); long default paths use short temporary work automatically.
+# accept_preflight = ["fmap_not_linked"] # Pre-flight ERROR codes to process anyway after review (see preflight.tsv).
+# image_cache = "/shared/images" # Where ./run.sh images fetch writes .sif files (default <output>/images; outside the input).
+auto_fetch_images = false # true: run first downloads the missing images of the routes it will process (on the machine where run is called, never inside a job; compute nodes often have no internet). Default: download explicitly with ./run.sh images fetch project.toml.
+
+# [slurm]                      # Optional; nothing here is required (see docs/SLURM.md).
+# profiles_file = "cluster-profiles.toml"  # Reusable cluster profiles (examples/cluster-profiles.toml), or
+# profile = "cpu"              # [slurm.profiles.<name>] tables here; keys below override the profile's.
+# account = "my_account"
+# partition = "normal"         # Or a list: ["normal", "long"].
+# qos = "normal"
+# constraint = "cpu_gen_a|cpu_gen_b"  # Node features (sinfo -o %f).
+# max_concurrent = 50          # Array tasks of one route running at a time.
+# max_retries = 3              # Automatic retries of rerun-fixable failures per unit (0-3).
+# max_time = "2-00:00:00"      # Longest job time (partition limit): caps every request and enlarged retries; unset = sinfo. max_mem_gb caps memory.
+# extra_args = ["--requeue"]   # Any other sbatch options.
+# setup = ["module load apptainer"]  # Shell lines run first in every job.
+# [slurm.fmri]                 # Per-route unit request (also smri, dwi, flair, eeg, finish).
+# cpus = 8
+# mem_gb = 64
+# time = "20:00:00"
+# [slurm.eeg]
+# subjects_per_task = 8        # EEG subjects per array task (2 h per 8 subjects).
+
+[images] # ./run.sh images list|fetch project.toml shows and downloads the ones the planned routes need.
+fmriprep = "nipreps/fmriprep:25.1.3"
+qsiprep = "pennlinc/qsiprep:1.1.1"
+lstai = "jqmcginnis/lst-ai:v1.2.0" # LST-AI 1.2.0, run on CPU; the repeatable greedy wrapper was validated with it
+qsirecon = "pennlinc/qsirecon:1.2.0"
+# flair_regional = "/path/to/fsl-freesurfer-nibabel-scipy-image.sif"
+
+[tools]
+fs_license = "/path/to/freesurfer-license.txt"
+
+[fmri]
+task = "rest"
+atlas_dir = "bundled" # Included atlas set in MNI152NLin6Asym (fMRIPrep output space MNI152NLin6Asym:res-2); use an absolute directory for your own atlases.
+# atlas_space = "MNI152NLin2009cAsym" # Only for your own atlases in that space; the bundled set needs MNI152NLin6Asym.
+# Atlas files: atlas-MyAtlas_space-MNI152NLin6Asym_dseg.nii.gz (the space label matches atlas_space)
+
+[dwi]
+recon_spec = "auto" # Per scan: DSI Studio GQI, plus MRtrix SS3T (single-shell) or MSMT (multi-shell) with ACT.
+atlas_dir = "bundled" # Included MNI2009c atlases register to each DWI session automatically.
+connectomes = ["dsi_studio", "mrtrix"] # MRtrix ACT reuses the sMRI route's FreeSurfer: list smri before dwi.
+# output_resolution = 1.2 # mm, for QSIPrep and QSIRecon
+# fs_subjects_dir = "/path/to/freesurfer/subjects" # Default: the sMRI route's FreeSurfer folder.
+# unshelled_hmc_model = "tensor" # Head motion model for scans without shells (eddy needs shells).
+# Custom DWI-grid atlas files: sub-01_ses-1_atlas-MyAtlas_dseg.nii.gz
+
+[flair]
+# atlas_dir = "/path/to/native_FLAIR_atlases"
+# Atlas files: sub-01_ses-1_atlas-Lobes_space-FLAIR_dseg.nii.gz
+# regional = true # Adds FreeSurfer, FSL registration, PV/deep, JHU, lobar and bullseye WMH measures.
+# bianca_check_percent = 10 # Optional study choice: CHECK when the BIANCA mask removes more of the WMH (default: not QC).
+
+[eeg]
+# Docker prepares the included EEG environment automatically on first run.
+# Apptainer: ./run.sh images build eeg project.toml builds the included environment as a SIF (runtime = "apptainer", image = "<sif>").
+# For a custom runtime, see containers/README.md. Host Python: runtime = "python", python = "/path/to/venv/bin/python"
+# (build it with ./run.sh eeg-env /path/to/venv/bin/python; Linux needs glibc >= 2.28).
+event_column = "trial_type"
+open_labels = ["EO", "eyes_open", "eyes open"]
+closed_labels = ["EC", "eyes_closed", "eyes closed"]
+ica = true # PyPREP/ICLabel with template electrode positions; fallback QC when no template matches.
+source = false # Set true to compute fsaverage ROI power and connectivity (needs >=8 GiB).
+# line_freq = 50 # Notch in Hz when *_eeg.json lacks PowerLineFrequency (0 = no notch).
+# reference = "auto" # Online reference from EEGReference; "none" or a channel name overrides it.
+# montage = "standard_1020" # Default: the first MNE template holding every channel.
+# source_atlas = "Schaefer2018_200Parcels_7Networks_order" # 100/200/300/400 are bundled.
+
+[phenotype]
+# file = "/path/to/phenotypes.csv"
+
+[phenotype.columns]
+participant_id = "participant_id"
+session_id = "session_id"
+sex = "sex"
+diagnosis = "diagnosis"
+age = "age"
